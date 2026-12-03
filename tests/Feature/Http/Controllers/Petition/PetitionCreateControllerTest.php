@@ -60,6 +60,8 @@ class PetitionCreateControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::EXCLUDED,
             'description' => OptionalFormFieldSetting::EXCLUDED,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 
@@ -97,6 +99,8 @@ class PetitionCreateControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::EXCLUDED,
             'description' => OptionalFormFieldSetting::EXCLUDED,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 
@@ -132,6 +136,8 @@ class PetitionCreateControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::EXCLUDED,
             'description' => OptionalFormFieldSetting::EXCLUDED,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 
@@ -165,6 +171,8 @@ class PetitionCreateControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::EXCLUDED,
             'description' => OptionalFormFieldSetting::EXCLUDED,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 
@@ -198,6 +206,8 @@ class PetitionCreateControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::EXCLUDED,
             'description' => OptionalFormFieldSetting::EXCLUDED,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 

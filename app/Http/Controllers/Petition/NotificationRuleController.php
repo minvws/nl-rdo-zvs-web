@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Petition;
 use App\Actions\NotificationRule\CreateNotificationRuleAction;
 use App\Actions\NotificationRule\UpdateNotificationRuleAction;
 use App\Enums\NotificationRuleAnchor;
+use App\Enums\NotificationRuleRecipient;
 use App\Enums\NotificationRuleTiming;
 use App\Enums\PetitionEventType;
 use App\Enums\RouteName;
@@ -22,6 +23,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
 
 use function __;
+use function array_first;
 
 final readonly class NotificationRuleController
 {
@@ -116,6 +118,16 @@ final readonly class NotificationRuleController
                 'offset_days' => $timing->offset($request->integer('days')),
             ]) : null,
             'eventTypes' => $this->eventTypes->forDepartment($department),
+            'greeting' => $this->previewRecipient($request)->greeting(),
         ]);
+    }
+
+    /**
+     * The preview shows the mail of the first chosen recipient, or of the primary assignee when none is chosen yet.
+     */
+    private function previewRecipient(Request $request): NotificationRuleRecipient
+    {
+        return array_first($request->enums('recipients', NotificationRuleRecipient::class))
+            ?? NotificationRuleRecipient::PRIMARY_ASSIGNEE;
     }
 }

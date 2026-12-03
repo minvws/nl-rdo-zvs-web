@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Actions\PetitionType\PetitionTypeCreateAction;
+use App\Actions\PublicHoliday\ResetPublicHolidaysAction;
 use App\Collections\PetitionCategoryCollection;
 use App\Collections\PetitionStatusCollection;
 use App\Collections\PetitionTypeCollection;
@@ -27,7 +28,6 @@ use App\Models\PetitionStatus;
 use App\Models\PetitionType;
 use App\Models\PetitionTypeCustomDateLabel;
 use App\Models\PolicyDepartment;
-use App\Models\PublicHoliday;
 use App\Models\Team;
 use App\Models\User;
 use App\Models\UserGlobalRole;
@@ -50,6 +50,7 @@ class DatabaseSeeder extends Seeder
 {
     public function __construct(
         private readonly PetitionTypeCreateAction $petitionTypeCreateAction,
+        private readonly ResetPublicHolidaysAction $resetPublicHolidaysAction,
     ) {
     }
 
@@ -77,9 +78,11 @@ class DatabaseSeeder extends Seeder
         $this->createBeroepCustomPetitionProperties();
         $this->createVerzetCustomPetitionProperties();
         $this->createCivieleProcedureCustomPetitionProperties();
+        $this->createHerzieningBobCustomPetitionProperties();
         $this->createBezwaarCustomPetitionProperties();
 
         $this->call(TermEngineV2PetitionSeeder::class);
+        $this->call(AssigneeSeeder::class);
     }
 
     /**
@@ -175,22 +178,7 @@ class DatabaseSeeder extends Seeder
 
     public function createPublicHolidays(): void
     {
-        PublicHoliday::factory()
-            ->count(11)
-            ->state(new Sequence(
-                ['name' => 'Nieuwjaarsdag', 'date' => '2025-01-01'],
-                ['name' => 'Goede Vrijdag', 'date' => '2025-04-18'],
-                ['name' => 'Eerste Paasdag', 'date' => '2025-04-20'],
-                ['name' => 'Tweede Paasdag', 'date' => '2025-04-21'],
-                ['name' => 'Koningsdag', 'date' => '2025-04-26'],
-                ['name' => 'Bevrijdingsdag', 'date' => '2025-05-05'],
-                ['name' => 'Hemelvaartsdag', 'date' => '2025-05-29'],
-                ['name' => 'Pinksteren 1', 'date' => '2025-06-08'],
-                ['name' => 'Pinksteren 2', 'date' => '2025-06-09'],
-                ['name' => 'Eerste Kerstdag', 'date' => '2025-12-25'],
-                ['name' => 'Tweede Kerstdag', 'date' => '2025-12-26'],
-            ))
-            ->create();
+        $this->resetPublicHolidaysAction->execute();
     }
 
     private function createWooCustomPetitionProperties(): void
@@ -200,7 +188,7 @@ class DatabaseSeeder extends Seeder
             ->get();
 
         foreach ($wooPetitionTypes as $wooPetitionType) {
-            if ($wooPetitionType->department->slug === 'team-i') {
+            if ($wooPetitionType->department->slug === 'team-d-woo') {
                 $this->createTeamICustomPetitionProperties($wooPetitionType);
 
                 continue;
@@ -346,6 +334,28 @@ class DatabaseSeeder extends Seeder
         }
     }
 
+    private function createHerzieningBobCustomPetitionProperties(): void
+    {
+        $herzieningBobPetitionTypes = PetitionType::where(['type' => PetitionVariant::HERZIENING_BOB->value])->get();
+
+        foreach ($herzieningBobPetitionTypes as $herzieningBobPetitionType) {
+            CustomPetitionProperty::factory()
+                ->count(9)
+                ->state(new Sequence(
+                    ['type' => CustomPetitionPropertyType::NAME, 'ordering' => 1, 'name' => 'Uitkomst'],
+                    ['type' => CustomPetitionPropertyType::TITLE, 'ordering' => 2, 'name' => 'Uitkomst doorgeven'],
+                    ['type' => CustomPetitionPropertyType::SUBTITLE, 'ordering' => 3, 'name' => 'Dictum'],
+                    ['type' => CustomPetitionPropertyType::OPTION, 'ordering' => 4, 'name' => 'Gegrond', 'grouping' => 3],
+                    ['type' => CustomPetitionPropertyType::OPTION, 'ordering' => 5, 'name' => 'Kennelijk gegrond', 'grouping' => 3],
+                    ['type' => CustomPetitionPropertyType::OPTION, 'ordering' => 6, 'name' => 'Ongegrond', 'grouping' => 3],
+                    ['type' => CustomPetitionPropertyType::OPTION, 'ordering' => 7, 'name' => 'Kennelijk ongegrond', 'grouping' => 3],
+                    ['type' => CustomPetitionPropertyType::OPTION, 'ordering' => 8, 'name' => 'Niet-ontvankelijk', 'grouping' => 3],
+                    ['type' => CustomPetitionPropertyType::OPTION, 'ordering' => 9, 'name' => 'Kennelijk niet-ontvankelijk', 'grouping' => 3],
+                ))
+                ->create(['petition_type_id' => $herzieningBobPetitionType->id]);
+        }
+    }
+
     private function createBezwaarCustomPetitionProperties(): void
     {
         $bezwaarPetitionTypes = PetitionType::where(['type' => PetitionVariant::BEZWAAR->value])->get();
@@ -410,17 +420,23 @@ class DatabaseSeeder extends Seeder
         }
 
         if ($department->slug === 'team-c') {
-            $types->push($this->petitionTypeCreateAction->execute([
-                'department_id' => $department->id,
-                'name' => 'Verzet',
-                'type' => PetitionVariant::VERZET->value,
-            ]));
+            $teamCTypes = [
+                'Verzet' => PetitionVariant::VERZET,
+                'Civiele procedure' => PetitionVariant::CIVIELE_PROCEDURE,
+                'Herziening BOB' => PetitionVariant::HERZIENING_BOB,
+            ];
 
-            $types->push($this->petitionTypeCreateAction->execute([
-                'department_id' => $department->id,
-                'name' => 'Civiele procedure',
-                'type' => PetitionVariant::CIVIELE_PROCEDURE->value,
-            ]));
+            foreach ($teamCTypes as $name => $variant) {
+                if (!$variant->isEnabled()) {
+                    continue;
+                }
+
+                $types->push($this->petitionTypeCreateAction->execute([
+                    'department_id' => $department->id,
+                    'name' => $name,
+                    'type' => $variant->value,
+                ]));
+            }
         }
 
         return new PetitionTypeCollection($types->values());

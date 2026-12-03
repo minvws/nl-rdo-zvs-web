@@ -116,7 +116,7 @@ Nieuwe Zaak Voor Team C Aanmaken Met Ontvangst Bezwaar Binnen De Bezwaarperiode
     [Documentation]    Nieuwe zaak voor Team C aanmaken met ontvangst bezwaar binnen de Bezwaarperiode
     [Tags]    tc_reg_zaken_05
     Go To    /team-c/petitions
-    Click    id=petitions-create-bezwaar
+    Click    css=a[id="petitions-create-bezwaar"]:has-text("Bezwaarprocedure")
     Select Options By    select#petition-category-id    index    1
     ${two_weeks_ago}    Get Current Date    increment=-2w    result_format=${RESULT_FORMAT}
     Type Text    id=date_appealed_decision    ${two_weeks_ago}
@@ -152,7 +152,7 @@ Nieuwe Zaak Voor Team C Aanmaken Met Ontvangst Bezwaar Buiten De Bezwaarperiode
     [Documentation]    Nieuwe zaak voor Team C aanmaken met ontvangst bezwaar buiten de Bezwaarperiode
     [Tags]    tc_reg_zaken_06
     Go To    /team-c/petitions
-    Click    id=petitions-create-bezwaar
+    Click    css=a[id="petitions-create-bezwaar"]:has-text("Bezwaarprocedure")
     Select Options By    select#petition-category-id    index    1
     ${four_months_ago}    Get Current Date    increment=-4M    result_format=${RESULT_FORMAT}
     Type Text    id=date_appealed_decision    ${four_months_ago}
@@ -276,7 +276,7 @@ Substatus Handmatig Wijzigen Van 'Toebedeling' Naar 'Intake'
     [Documentation]    Substatus handmatig wijzigen van 'Toebedeling' naar 'Intake'
     [Tags]    tc_reg_zaken_11
     Go To    /wjz-bb/petitions
-    ${button}    Get Element By Role    link    name=Bezwaar aanmaken
+    ${button}    Get Element By Role    link    name=Bezwaarprocedure aanmaken
     Click    ${button}
 
     Get Element By Role    heading    name=Nieuwe zaak

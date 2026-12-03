@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * @method static UserQueryBuilder query()
  * @method static UserQueryBuilder active()
+ * @method static UserQueryBuilder inactive()
  *
  * @template-extends Builder<User>
  */
@@ -37,5 +38,10 @@ class UserQueryBuilder extends Builder
     public function active(): static
     {
         return $this->where('active', true);
+    }
+
+    public function inactive(): static
+    {
+        return $this->where('active', false);
     }
 }

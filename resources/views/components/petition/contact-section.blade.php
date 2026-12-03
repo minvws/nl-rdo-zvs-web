@@ -12,11 +12,13 @@
             <div class="description-list__item">
                 <dt>{{ $title }}</dt>
                 @foreach ($contacts as $contact)
-                    <dd>
+                    <dd class="contact-section__contact">
                         <a
                             href="{{ route(RouteName::DEPARTMENTS_CONTACTS_SHOW, ['department' => $petition->department, 'contact' => $contact]) }}">
                             <p>{{ $contact->initials }} {{ $contact->last_name }}</p>
-                            <p>{{ $contact->organisation_name }}</p>
+                            @if ($contact->organisation_name)
+                                <p>{{ $contact->organisation_name }}</p>
+                            @endif
                         </a>
                         @if ($contact->pivot->correspondence_preference || $contact->pivot->reference)
                             <p>

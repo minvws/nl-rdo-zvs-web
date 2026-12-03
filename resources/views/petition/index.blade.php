@@ -1,5 +1,6 @@
 @use (App\Enums\Ability)
 @use (App\Enums\ArchiveFilter)
+@use (App\Enums\AssignedUserFilterOption)
 @use (App\Enums\ContactType)
 @use (App\Enums\PetitionCriteria)
 @use (App\Enums\PetitionVariant)
@@ -308,17 +309,25 @@
                             name="filter[{{ PetitionCriteria::ASSIGNED_USER->value }}]"
                             class="form-select">
                             <option value="">{{ __("petition.filter.no_filter") }}</option>
-                            <option
-                                value="none"
-                                @selected (request()->has(sprintf("filter.%s", PetitionCriteria::ASSIGNED_USER->value)) && request(sprintf("filter.%s", PetitionCriteria::ASSIGNED_USER->value)) === "none")>
-                                {{ __("petition.filter.unassigned") }}
-                            </option>
-                            @foreach ($assignedUsers as $user)
+                            @foreach (AssignedUserFilterOption::cases() as $assignedUserFilterOption)
                                 <option
-                                    value="{{ $user->id }}"
-                                    @selected (request(sprintf("filter.%s", PetitionCriteria::ASSIGNED_USER->value)) === $user->id->toString())>
-                                    {{ $user->name }}
+                                    value="{{ $assignedUserFilterOption->value }}"
+                                    @selected (request(sprintf("filter.%s", PetitionCriteria::ASSIGNED_USER->value)) === $assignedUserFilterOption->value)>
+                                    {{ $assignedUserFilterOption->label() }}
                                 </option>
+                            @endforeach
+                            @foreach ([__("petition.filter.active_assigned_users") => $activeAssignedUsers, __("petition.filter.inactive_assigned_users") => $inactiveAssignedUsers] as $assignedUserGroup => $assignedUsers)
+                                @if ($assignedUsers->isNotEmpty())
+                                    <optgroup label="{{ $assignedUserGroup }}">
+                                        @foreach ($assignedUsers as $user)
+                                            <option
+                                                value="{{ $user->id }}"
+                                                @selected (request(sprintf("filter.%s", PetitionCriteria::ASSIGNED_USER->value)) === $user->id->toString())>
+                                                {{ $user->name }}
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
+                                @endif
                             @endforeach
                         </select>
                     </div>
@@ -405,6 +414,70 @@
                             step="1"
                             name="filter[{{ PetitionCriteria::DEADLINE_TO->value }}]"
                             value="{{ request(sprintf("filter.%s", PetitionCriteria::DEADLINE_TO->value)) }}" />
+                    </div>
+
+                    <div
+                        class="form-filter-group"
+                        data-filter-group="date_of_entry_from">
+                        <x-input-label
+                            class="form-label"
+                            for="filter_date_of_entry_from"
+                            :content="__('petition.filter.date_of_entry_from')" />
+                        <input
+                            id="filter_date_of_entry_from"
+                            class="form-control"
+                            type="date"
+                            step="1"
+                            name="filter[{{ PetitionCriteria::DATE_OF_ENTRY_FROM->value }}]"
+                            value="{{ request(sprintf("filter.%s", PetitionCriteria::DATE_OF_ENTRY_FROM->value)) }}" />
+                    </div>
+
+                    <div
+                        class="form-filter-group"
+                        data-filter-group="date_of_entry_to">
+                        <x-input-label
+                            class="form-label"
+                            for="filter_date_of_entry_to"
+                            :content="__('petition.filter.date_of_entry_to')" />
+                        <input
+                            id="filter_date_of_entry_to"
+                            class="form-control"
+                            type="date"
+                            step="1"
+                            name="filter[{{ PetitionCriteria::DATE_OF_ENTRY_TO->value }}]"
+                            value="{{ request(sprintf("filter.%s", PetitionCriteria::DATE_OF_ENTRY_TO->value)) }}" />
+                    </div>
+
+                    <div
+                        class="form-filter-group"
+                        data-filter-group="created_from">
+                        <x-input-label
+                            class="form-label"
+                            for="filter_created_from"
+                            :content="__('petition.filter.created_from')" />
+                        <input
+                            id="filter_created_from"
+                            class="form-control"
+                            type="date"
+                            step="1"
+                            name="filter[{{ PetitionCriteria::CREATED_FROM->value }}]"
+                            value="{{ request(sprintf("filter.%s", PetitionCriteria::CREATED_FROM->value)) }}" />
+                    </div>
+
+                    <div
+                        class="form-filter-group"
+                        data-filter-group="created_to">
+                        <x-input-label
+                            class="form-label"
+                            for="filter_created_to"
+                            :content="__('petition.filter.created_to')" />
+                        <input
+                            id="filter_created_to"
+                            class="form-control"
+                            type="date"
+                            step="1"
+                            name="filter[{{ PetitionCriteria::CREATED_TO->value }}]"
+                            value="{{ request(sprintf("filter.%s", PetitionCriteria::CREATED_TO->value)) }}" />
                     </div>
                 </div>
             </form>
@@ -645,6 +718,30 @@
                                         <x-sort-icon />
                                     </a>
                                 </th>
+                                <th
+                                    scope="col"
+                                    aria-sort="{{ Sort::getAria(PetitionCriteria::DATE_OF_ENTRY) }}"
+                                    data-hide-table-column-content="{{ strtolower(__("petition.received_at")) }}">
+                                    <a
+                                        class="sort-link"
+                                        href="{{ Sort::getLink(PetitionCriteria::DATE_OF_ENTRY) }}">
+                                        <span class="visually-hidden">{{ __("general.sort_by") }}</span>
+                                        {{ __("petition.received_at") }}
+                                        <x-sort-icon />
+                                    </a>
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort="{{ Sort::getAria(PetitionCriteria::CREATED_AT) }}"
+                                    data-hide-table-column-content="{{ strtolower(__("petition.created_at")) }}">
+                                    <a
+                                        class="sort-link"
+                                        href="{{ Sort::getLink(PetitionCriteria::CREATED_AT) }}">
+                                        <span class="visually-hidden">{{ __("general.sort_by") }}</span>
+                                        {{ __("petition.created_at") }}
+                                        <x-sort-icon />
+                                    </a>
+                                </th>
                                 <th scope="col">&nbsp;</th>
                             </tr>
                         </thead>
@@ -738,6 +835,12 @@
                                     <td data-hide-table-column-content="{{ strtolower(__("term.penalty_to_date")) }}">
                                         {{ Number::currency($petition->penalty_to_date, "EUR", "nl", 0) }}
                                     </td>
+                                    <td data-hide-table-column-content="{{ strtolower(__("petition.received_at")) }}">
+                                        {{ DisplayDate::date($petition->date_of_entry) }}
+                                    </td>
+                                    <td data-hide-table-column-content="{{ strtolower(__("petition.created_at")) }}">
+                                        {{ DisplayDate::date($petition->created_at) }}
+                                    </td>
                                     <td>
                                         <a
                                             class="icon-only"
@@ -752,7 +855,7 @@
                             @empty
                                 <tr>
                                     <td
-                                        colspan="20"
+                                        colspan="22"
                                         class="no-results">
                                         @if (! empty(request("number")) || ! empty(request("petition_status_text")) || ! empty(request("assigned_to")) || ! empty(request("petition_type_id")))
                                             {{ __("petition.no_petitions_for_search") }}

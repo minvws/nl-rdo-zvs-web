@@ -16,6 +16,7 @@ readonly class PetitionEventCreationStrategyResolver
         private KlachtPetitionEventsCreationStrategy $klachtStrategy,
         private VerzetPetitionEventsCreationStrategy $verzetStrategy,
         private CivieleProcedurePetitionEventsCreationStrategy $civieleProcedureStrategy,
+        private HerzieningBobPetitionEventsCreationStrategy $herzieningBobStrategy,
     ) {
     }
 
@@ -28,6 +29,7 @@ readonly class PetitionEventCreationStrategyResolver
             PetitionVariant::KLACHT => $this->klachtStrategy,
             PetitionVariant::VERZET => $this->verzetStrategy,
             PetitionVariant::CIVIELE_PROCEDURE => $this->civieleProcedureStrategy,
+            PetitionVariant::HERZIENING_BOB => $this->herzieningBobStrategy,
         };
     }
 }

@@ -19,8 +19,16 @@ use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Casts\ArrayObject;
 use Throwable;
 
+use function array_diff_key;
+use function array_flip;
+
 readonly class PetitionCreateAction
 {
+    /**
+     * Form input that only feeds the creation of the events and is no column of the petition.
+     */
+    private const array EVENT_ONLY_ATTRIBUTES = ['decision_period_weeks', 'revised_decision_reason'];
+
     public function __construct(
         private PetitionNumberGeneratorInterface $petitionNumberGenerator,
         private DatabaseManager $databaseManager,
@@ -50,7 +58,8 @@ readonly class PetitionCreateAction
                     'petition_type_id' => $petitionType->id,
                     'petition_status_id' => $this->getDefaultStatus($petitionType)->id,
                 ];
-                $petition = Petition::query()->create([...$attributes, ...$fixedAttributes]);
+                $petitionAttributes = array_diff_key($attributes, array_flip(self::EVENT_ONLY_ATTRIBUTES));
+                $petition = Petition::query()->create([...$petitionAttributes, ...$fixedAttributes]);
 
                 $petition->isTermEngineConverted()
                     ? $this->createPetitionEvents($petition, $attributes, $user)

@@ -410,6 +410,16 @@
         "updated_at": "2025-04-14 14:04:58+00"
     },
     {
+        "id": "d5a8cf8f-683b-41f3-8ff3-db812e20a7f1",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "1efe21c0-0e05-6c23-d703-956dfba84fc9",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
+    },
+    {
         "id": "0195b2da-9624-6ec2-47d9-07cbcf49691d",
         "status": "Intake",
         "order": 201,
@@ -488,6 +498,16 @@
         "petition_type_id": "1efe21c0-0e05-6c24-a96a-16604abee71d",
         "created_at": "2025-04-14 14:04:58+00",
         "updated_at": "2025-04-14 14:04:58+00"
+    },
+    {
+        "id": "e6685326-b8a0-47dd-bf63-c43218aa7082",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "1efe21c0-0e05-6c24-a96a-16604abee71d",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
     },
     {
         "id": "0195b2da-9624-6eca-f502-b16587c7573a",
@@ -588,6 +608,16 @@
         "petition_type_id": "1efe21c0-0e05-6c25-49bc-30e3c3f69b94",
         "created_at": "2025-04-14 14:04:58+00",
         "updated_at": "2025-04-14 14:04:58+00"
+    },
+    {
+        "id": "1fdd119c-7769-440e-a3d0-85e7b2139b10",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "1efe21c0-0e05-6c25-49bc-30e3c3f69b94",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
     },
     {
         "id": "0195b2da-9624-6ed2-13ba-9077eba020ad",
@@ -768,6 +798,16 @@
         "petition_type_id": "019a3ad9-baf5-7129-8243-728ced3de82e",
         "created_at": "2025-11-19 21:13:07+00",
         "updated_at": "2025-12-09 14:34:09+00"
+    },
+    {
+        "id": "c87d9a3a-9bde-478c-bb0f-b189bab45f83",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "019a3ad9-baf5-7129-8243-728ced3de82e",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
     },
     {
         "id": "732dc061-fad1-4f12-ba42-71566aae72e9",
@@ -1520,6 +1560,16 @@
         "updated_at": "2025-05-06 13:28:44+00"
     },
     {
+        "id": "bfecb89d-77e4-4979-aef4-78ab9aef50eb",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "1efe21c0-0e05-6c26-3b9f-f69e7ef42ec5",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
+    },
+    {
         "id": "1f021158-d547-6e4a-149a-c91cdf7256f8",
         "status": "Intake",
         "order": 201,
@@ -1908,6 +1958,16 @@
         "petition_type_id": "019a7dfa-045c-707e-9715-c35ea5311784",
         "created_at": "2025-11-19 21:16:01+00",
         "updated_at": "2025-11-19 21:16:01+00"
+    },
+    {
+        "id": "5645befd-5489-4600-b164-db3c6589b3a7",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "019a7dfa-045c-707e-9715-c35ea5311784",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
     },
     {
         "id": "25abbfb0-f7b5-4bc9-b6e8-fe964043a02d",
@@ -2588,6 +2648,16 @@
         "petition_type_id": "1efe21c0-0e05-6c22-0d63-53f9b2e8bca4",
         "created_at": "2025-05-06 13:28:44+00",
         "updated_at": "2025-11-28 12:00:25+00"
+    },
+    {
+        "id": "9353ff44-58b9-45b6-a027-42649759d472",
+        "status": "Plank",
+        "order": 101,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "1efe21c0-0e05-6c22-0d63-53f9b2e8bca4",
+        "created_at": "2026-11-16 12:00:00+00",
+        "updated_at": "2026-11-16 12:00:00+00"
     },
     {
         "id": "1f021158-d545-673a-7fe8-a60686920b76",
@@ -4590,8 +4660,18 @@
         "updated_at": "2025-12-11 14:20:43+00"
     },
     {
+        "id": "cd635373-7c62-4c64-a881-045c9c91d105",
+        "status": "Ontvangstbevestiging verstuurd",
+        "order": 100,
+        "status_group": "intake",
+        "bg_color": "#F8F0FC",
+        "petition_type_id": "c5b3d55c-b5e7-4986-a171-7347258a0de5",
+        "created_at": "2026-10-12 00:00:00+00",
+        "updated_at": "2026-10-12 00:00:00+00"
+    },
+    {
         "id": "eb2a5ef7-8218-48cc-a4b3-e9f0b0714492",
-        "status": "Beantwoorden",
+        "status": "Zaak in behandeling genomen",
         "order": 200,
         "status_group": "pending",
         "bg_color": "#FFDEEB",
@@ -4601,7 +4681,7 @@
     },
     {
         "id": "99bb6400-4c9f-48bd-a6d6-b9cc223c4b45",
-        "status": "Doorsturen",
+        "status": "Start/-preciseringsgesprek gehouden",
         "order": 201,
         "status_group": "pending",
         "bg_color": "#FCC2D7",
@@ -4611,7 +4691,7 @@
     },
     {
         "id": "897d7e29-a630-46a7-a653-57ac4b6b06cb",
-        "status": "Doorverwijzen",
+        "status": "Verzoek uitgezet",
         "order": 202,
         "status_group": "pending",
         "bg_color": "#FAA2C1",
@@ -4621,7 +4701,7 @@
     },
     {
         "id": "788272ce-830d-4fec-a3ac-dbac67371658",
-        "status": "Afgehandeld",
+        "status": "Antwoord verzonden",
         "order": 400,
         "status_group": "closed",
         "bg_color": "#B2F2BB",

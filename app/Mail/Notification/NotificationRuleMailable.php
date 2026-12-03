@@ -12,6 +12,7 @@ use function __;
 class NotificationRuleMailable extends Mailable
 {
     public function __construct(
+        public readonly string $greeting,
         public readonly string $petitionNumber,
         public readonly string $regarding,
         public readonly string $action,

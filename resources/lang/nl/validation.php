@@ -39,6 +39,9 @@ return [
         'user_id' => [
             'required' => 'Kies een behandelaar',
         ],
+        'recipients' => [
+            'required' => 'Kies minstens één ontvanger',
+        ],
         'name' => [
             'required' => 'Vul een naam in',
         ],
@@ -64,6 +67,12 @@ return [
         ],
         'date_of_entry' => [
             'required' => 'Kies een datum',
+        ],
+        'decision_period_weeks' => [
+            'required' => 'Vul de beslistermijn in weken in',
+        ],
+        'revised_decision_reason' => [
+            'required' => 'Kies een aanleiding',
         ],
         'explanation' => [
             'required' => 'Een toelichting is verplicht',

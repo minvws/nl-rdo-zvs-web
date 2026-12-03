@@ -20,7 +20,7 @@ Create Internal Export For 'Bezwaarprocedure' In Team WJZ
     Take Screenshot    fullPage=True
 
     Select Options By    select#export-type    label    Intern
-    Select Options By    select#petition-type    label    Bezwaar
+    Select Options By    select#petition-type    label    Bezwaarprocedure
     ${selector}    Get Element    id=date-from
     Type Date    ${selector}    01-01-2000
     ${selector}    Get Element    id=date-to
@@ -35,7 +35,7 @@ Create Internal Export For 'Bezwaarprocedure' In Team WJZ
 
     Open Excel Document    ${download_info}[saveAs]    export-internal-report
     ${actual}    Read Excel Column    6    2    10    petition_sheet
-    List Should Contain Value    ${actual}    Bezwaar
+    List Should Contain Value    ${actual}    Bezwaarprocedure
     List Should Not Contain Value    ${actual}    Beroep
     List Should Not Contain Value    ${actual}    Woo verzoek
 
@@ -63,7 +63,7 @@ Create Rijksdashboard Export For 'Bezwaarprocedure' In Team WJZ
     Take Screenshot    fullPage=True
 
     Select Options By    select#export-type    label    Rijksdashboard
-    Select Options By    select#petition-type    label    Beroep
+    Select Options By    select#petition-type    label    Bezwaarprocedure
     ${selector}    Get Element    id=date-from
     Type Date    ${selector}    31-12-2024
     ${selector}    Get Element    id=date-to
@@ -80,7 +80,7 @@ Create Rijksdashboard Export For 'Bezwaarprocedure' In Team WJZ
 
     Open Excel Document    ${download_info}[saveAs]    export-dashboard-report
     ${sheet_names}    Get List Sheet Names
-    List Should Contain Value    ${sheet_names}    beroepen
+    List Should Contain Value    ${sheet_names}    bezwaren
 
     # todo: check the content of the sheet
 

@@ -105,7 +105,7 @@ class DeletePetitionsByNumberCommandTest extends FeatureTestCase
     {
         Petition::factory()->create(['number' => '2025000001']);
 
-        DB::shouldReceive('transaction')->andThrow(new RuntimeException('boom'));
+        DB::partialMock()->shouldReceive('transaction')->andThrow(new RuntimeException('boom'));
 
         $this->artisan('petition:delete-by-numbers', ['numbers' => ['2025000001']])
             ->expectsConfirmation(

@@ -10,6 +10,7 @@ use App\Enums\DecisionPeriodType;
 use App\Enums\HearingForm;
 use App\Enums\PetitionEventType;
 use App\Enums\ResultType;
+use App\Enums\RevisedDecisionReason;
 use App\Enums\SuspensionType;
 use App\Enums\TermType;
 use App\Models\Department;
@@ -66,6 +67,25 @@ class ObjectionEventsCalendarTest extends FeatureTestCase
         );
 
         $this->assertStringContainsString('<span>' . HearingForm::TELEPHONE->label() . '</span>', $html);
+    }
+
+    public function testRevisedDecisionIsShownAsReceiptWithTheReasonAsParticularity(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-05-20'));
+
+        $html = $this->renderCalendar(
+            Department::factory()->create(['slug' => 'team-a']),
+            new PetitionEventData(
+                type: PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+                date: CalendarDate::create('2026-04-10'),
+                createdAt: CarbonImmutable::now(),
+                duration: 42,
+                reasoning: RevisedDecisionReason::EX_OFFICIO->value,
+            ),
+        );
+
+        $this->assertStringContainsString('<span>Ontvangst</span>', $html);
+        $this->assertStringContainsString('<span>' . RevisedDecisionReason::EX_OFFICIO->label() . '</span>', $html);
     }
 
     public function testContinuingDepartmentShowsTheWaitingDaysAfterTheDecisionTerm(): void

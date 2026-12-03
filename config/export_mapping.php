@@ -29,6 +29,16 @@ return [
             'Kennelijk niet-ontvankelijk' => 'Niet ontvankelijk',
         ],
     ],
+    PetitionVariant::HERZIENING_BOB->value => [
+        'decision_options' => [
+            'Gegrond' => 'Deels gegrond',
+            'Kennelijk gegrond' => 'Deels gegrond',
+            'Ongegrond' => 'Niet gegrond',
+            'Kennelijk ongegrond' => 'Niet gegrond',
+            'Niet-ontvankelijk' => 'Niet ontvankelijk',
+            'Kennelijk niet-ontvankelijk' => 'Niet ontvankelijk',
+        ],
+    ],
     PetitionVariant::BEZWAAR->value => [
         'term_options' => [
             'Binnen wettelijke termijn' => 'Binnen wettelijke termijn',

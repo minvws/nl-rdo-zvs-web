@@ -63,4 +63,5 @@ return [
         'with_decision' => ':decision gemarkeerd als finaal besluit',
         'without_decision' => 'het finale besluit is verwijderd',
     ],
+    'data_migration' => 'datamigratie',
 ];

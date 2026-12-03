@@ -11,6 +11,7 @@ use App\Exports\PetitionBeroepExcelExport;
 use App\Exports\PetitionBezwaarExcelExport;
 use App\Exports\PetitionCivieleProcedureExcelExport;
 use App\Exports\PetitionExportInterface;
+use App\Exports\PetitionHerzieningBobExcelExport;
 use App\Exports\PetitionInternalExcelExport;
 use App\Exports\PetitionKlachtExcelExport;
 use App\Exports\PetitionVerzetExcelExport;
@@ -41,6 +42,10 @@ class PetitionExportFactory
                 $criteria,
             ),
             $criteria->petitionType->type === PetitionVariant::CIVIELE_PROCEDURE => new PetitionCivieleProcedureExcelExport(
+                $this->getTabNameTranslation($criteria->petitionType->type),
+                $criteria,
+            ),
+            $criteria->petitionType->type === PetitionVariant::HERZIENING_BOB => new PetitionHerzieningBobExcelExport(
                 $this->getTabNameTranslation($criteria->petitionType->type),
                 $criteria,
             ),

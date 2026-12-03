@@ -22,6 +22,10 @@ tasks:
     desc: Run the unit tests
     cmd: vendor/bin/sail composer run-script test
 
+  test:dev:
+    desc: Run the unit tests and stop at the first failure
+    cmd: vendor/bin/sail composer run-script dev-test
+
   test:regression:
     desc: Run the regression tests locally in containers (mirrors CI)
     cmds:

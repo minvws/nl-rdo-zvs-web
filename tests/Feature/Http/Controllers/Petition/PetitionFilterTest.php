@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Controllers\Petition;
 
+use App\Collections\UserCollection;
+use App\Enums\AssignedUserFilterOption;
+use App\Enums\AssignmentRole;
 use App\Enums\Authorization\Permission;
 use App\Enums\PetitionCriteria;
 use App\Enums\RouteName;
 use App\Models\Department;
 use App\Models\Petition;
+use App\Models\PetitionAssignment;
 use App\Models\PetitionType;
 use App\Models\User;
 use App\Models\UserDepartmentFilter;
@@ -17,6 +21,7 @@ use Illuminate\Support\Collection;
 use Tests\Feature\FeatureTestCase;
 
 use function route;
+use function sprintf;
 use function str_contains;
 
 class PetitionFilterTest extends FeatureTestCase
@@ -271,5 +276,127 @@ class PetitionFilterTest extends FeatureTestCase
             static fn(Collection $petitions): bool => $petitions->pluck('id')->map->toString()->all()
                 === [$matchingPetition->id->toString()],
         );
+    }
+
+    public function testGroupsAssignedUsersIntoActiveAndInactiveSortedByName(): void
+    {
+        $department = Department::factory()->create(['hide_column_defaults' => '']);
+        $this->assignPetitionInDepartment($department, User::factory()->create(['name' => 'Bert Actief']));
+        $this->assignPetitionInDepartment($department, User::factory()->create(['name' => 'Anna Actief']));
+        $this->assignPetitionInDepartment($department, User::factory()->inactive()->create(['name' => 'Carla Inactief']));
+        $this->assignPetitionInDepartment(
+            Department::factory()->create(),
+            User::factory()->inactive()->create(['name' => 'Dirk Andere Afdeling']),
+        );
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ)
+            ->fullyVerified()
+            ->create();
+
+        $response = $this->beUser($user, true, $department)
+            ->get(route(RouteName::DEPARTMENTS_PETITIONS_INDEX, ['department' => $department]));
+
+        $response->assertOk();
+        $response->assertViewHas(
+            'activeAssignedUsers',
+            static fn(UserCollection $users): bool => $users->pluck('name')->all() === ['Anna Actief', 'Bert Actief'],
+        );
+        $response->assertViewHas(
+            'inactiveAssignedUsers',
+            static fn(UserCollection $users): bool => $users->pluck('name')->all() === ['Carla Inactief'],
+        );
+        $response->assertSeeInOrder([
+            'Alle inactieve behandelaren',
+            '<optgroup label="Actieve behandelaren">',
+            'Anna Actief',
+            'Bert Actief',
+            '<optgroup label="Inactieve behandelaren">',
+            'Carla Inactief',
+        ], false);
+        $response->assertDontSee('Dirk Andere Afdeling');
+    }
+
+    public function testLeavesOutAnEmptyAssignedUserGroup(): void
+    {
+        $department = Department::factory()->create(['hide_column_defaults' => '']);
+        $this->assignPetitionInDepartment($department, User::factory()->create(['name' => 'Anna Actief']));
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ)
+            ->fullyVerified()
+            ->create();
+
+        $response = $this->beUser($user, true, $department)
+            ->get(route(RouteName::DEPARTMENTS_PETITIONS_INDEX, ['department' => $department]));
+
+        $response->assertOk();
+        $response->assertSee('<optgroup label="Actieve behandelaren">', false);
+        $response->assertDontSee('<optgroup label="Inactieve behandelaren">', false);
+    }
+
+    public function testKeepsTheInactiveAssignedUsersOptionWhenNoAssigneeIsInactiveAnymore(): void
+    {
+        $department = Department::factory()->create(['hide_column_defaults' => '']);
+        $this->assignPetitionInDepartment($department, User::factory()->create());
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ)
+            ->fullyVerified()
+            ->create();
+
+        $response = $this->beUser($user, true, $department)
+            ->get(route(RouteName::DEPARTMENTS_PETITIONS_INDEX, [
+                'department' => $department,
+                'filter' => [PetitionCriteria::ASSIGNED_USER->value => AssignedUserFilterOption::INACTIVE->value],
+            ]));
+
+        $response->assertOk();
+        $response->assertViewHas('petitions', static fn(Collection $petitions): bool => $petitions->isEmpty());
+        $this->assertMatchesRegularExpression(
+            sprintf('/value="%s"\s+selected/', AssignedUserFilterOption::INACTIVE->value),
+            (string) $response->getContent(),
+        );
+    }
+
+    public function testFiltersOnAllInactiveAssignedUsers(): void
+    {
+        $department = Department::factory()->create(['hide_column_defaults' => '']);
+        $this->assignPetitionInDepartment($department, User::factory()->create());
+        $petitionOfInactiveAssignee = $this->assignPetitionInDepartment($department, User::factory()->inactive()->create());
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ)
+            ->fullyVerified()
+            ->create();
+
+        $response = $this->beUser($user, true, $department)
+            ->get(route(RouteName::DEPARTMENTS_PETITIONS_INDEX, [
+                'department' => $department,
+                'filter' => [PetitionCriteria::ASSIGNED_USER->value => AssignedUserFilterOption::INACTIVE->value],
+            ]));
+
+        $response->assertOk();
+        $response->assertViewHas(
+            'petitions',
+            static fn(Collection $petitions): bool => $petitions->pluck('id')->map->toString()->all()
+                === [$petitionOfInactiveAssignee->id->toString()],
+        );
+        $this->assertMatchesRegularExpression(
+            sprintf('/value="%s"\s+selected/', AssignedUserFilterOption::INACTIVE->value),
+            (string) $response->getContent(),
+        );
+    }
+
+    private function assignPetitionInDepartment(Department $department, User $assignee): Petition
+    {
+        $petition = Petition::factory()->recycle($department)->create();
+        PetitionAssignment::factory()->create([
+            'petition_id' => $petition->id,
+            'user_id' => $assignee->id,
+            'assignment_role' => AssignmentRole::PRIMARY,
+        ]);
+
+        return $petition;
     }
 }

@@ -8,6 +8,7 @@ use App\Enums\PetitionEventType;
 use App\Enums\TermType;
 use App\Services\DerivedState;
 use App\Services\ValidationResult;
+use App\Validation\Rules\DateMustBeAfterDecisionPeriodRule;
 use App\Validation\Rules\DateMustBeAfterDependencyRule;
 use App\Validation\Rules\DateMustBeInSuspensionRule;
 use App\Validation\Rules\DateMustBeInTermRule;
@@ -80,6 +81,7 @@ final class PetitionEventRules
                 new RequiresDependencyRule([
                     PetitionEventType::RECEIPT_OF_OBJECTION,
                     PetitionEventType::PETITION_RECEIVED,
+                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
                 ]),
                 new DateMustBeLatestEventRule(),
             ],
@@ -93,8 +95,10 @@ final class PetitionEventRules
                 new RequiresDependencyRule([
                     PetitionEventType::RECEIPT_OF_OBJECTION,
                     PetitionEventType::PETITION_RECEIVED,
+                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
                 ]),
                 new DateMustBeLatestEventRule(),
+                new DateMustBeAfterDecisionPeriodRule(),
             ],
 
             PetitionEventType::APPEAL_DECISION_NOT_TIMELY => [
@@ -111,6 +115,7 @@ final class PetitionEventRules
                     PetitionEventType::RECEIPT_OF_COMPLAINT,
                     PetitionEventType::RECEIPT_OF_OPPOSITION,
                     PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING,
+                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
                 ]),
                 new UniquenessRule(),
             ],
@@ -161,6 +166,7 @@ final class PetitionEventRules
                 new RequiresDependencyRule([
                     PetitionEventType::RECEIPT_OF_OBJECTION,
                     PetitionEventType::PETITION_RECEIVED,
+                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
                 ]),
             ],
 
@@ -168,6 +174,7 @@ final class PetitionEventRules
                 new RequiresDependencyRule([
                     PetitionEventType::RECEIPT_OF_OBJECTION,
                     PetitionEventType::PETITION_RECEIVED,
+                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
                 ]),
                 new DateMustBeLatestEventRule(),
                 new DateMustBeInTermRule([TermType::OBJECTION_PERIOD, TermType::DECISION_PERIOD]),
@@ -219,6 +226,10 @@ final class PetitionEventRules
             ],
 
             PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING => [
+                new UniquenessRule(),
+            ],
+
+            PetitionEventType::RECEIPT_OF_REVISED_DECISION => [
                 new UniquenessRule(),
             ],
         };

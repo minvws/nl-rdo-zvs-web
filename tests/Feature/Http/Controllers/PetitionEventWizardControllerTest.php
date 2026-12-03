@@ -2130,6 +2130,85 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
         );
     }
 
+    #[Test]
+    public function testHerzieningBobOffersTheEventsOfTheDecisionPeriodWithinTheDecisionPeriod(): void
+    {
+        ['department' => $department, 'petition' => $petition, 'user' => $user] = $this->createHerzieningBobSetup(
+            CalendarDate::today()->toDateString(),
+        );
+
+        $response = $this->beUser($user, true, $department)
+            ->get(route(RouteName::PETITION_EVENTS_WIZARD_STEP, [
+                'department' => $department,
+                'petition' => $petition,
+            ]));
+
+        $this->assertSame([
+            PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+            PetitionEventType::HEARING_DATE,
+            PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED,
+            PetitionEventType::FINAL_RESULT,
+        ], $response->viewData('availableTypes'));
+    }
+
+    #[Test]
+    public function testHerzieningBobRejectsABntWithinTheDecisionPeriod(): void
+    {
+        ['department' => $department, 'petition' => $petition, 'user' => $user] = $this->createHerzieningBobSetup('2025-01-10');
+
+        $this->beUser($user, true, $department)
+            ->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, [
+                'department' => $department,
+                'petition' => $petition,
+            ]), [
+                'type' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->value,
+                'date' => '2025-01-20',
+            ])
+            ->assertSessionHasErrors('date');
+    }
+
+    #[Test]
+    public function testHerzieningBobAcceptsABntAfterTheDecisionPeriod(): void
+    {
+        ['department' => $department, 'petition' => $petition, 'user' => $user] = $this->createHerzieningBobSetup('2025-01-10');
+
+        $this->beUser($user, true, $department)
+            ->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, [
+                'department' => $department,
+                'petition' => $petition,
+            ]), [
+                'type' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->value,
+                'date' => '2025-03-20',
+            ])
+            ->assertSessionHasNoErrors();
+    }
+
+    private function createHerzieningBobSetup(string $judgmentDate): array
+    {
+        $department = Department::factory()->create();
+        $petitionType = PetitionType::factory()->recycle($department)->create(['type' => PetitionVariant::HERZIENING_BOB]);
+        PetitionStatus::factory()->recycle($department)->for($petitionType)->create();
+        $petition = Petition::factory()->recycle($department)->for($petitionType)->create([
+            'date_of_entry' => $judgmentDate,
+        ]);
+        Session::put(
+            sprintf('wizard.petition.%s.events', $petition->id),
+            WizardEventCollection::make()->add(new PetitionEventData(
+                type: PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+                date: CalendarDate::create($judgmentDate),
+                createdAt: CarbonImmutable::now()->subMinute(),
+                duration: 42,
+            )),
+        );
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_WRITE)
+            ->fullyVerified()
+            ->create();
+
+        return ['department' => $department, 'petition' => $petition, 'user' => $user];
+    }
+
     private function createCivieleProcedureSetup(): array
     {
         $department = Department::factory()->create();

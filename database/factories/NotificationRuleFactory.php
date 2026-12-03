@@ -29,7 +29,7 @@ class NotificationRuleFactory extends Factory
             'anchor' => NotificationRuleAnchor::EVENT_DATE,
             'event_type' => PetitionEventType::ACTUAL_DISCLOSURE,
             'offset_days' => $this->faker->numberBetween(-30, 30),
-            'recipient' => NotificationRuleRecipient::PRIMARY_ASSIGNEE,
+            'recipients' => [NotificationRuleRecipient::PRIMARY_ASSIGNEE],
             'active' => true,
             'active_from' => CalendarDate::today(),
         ];
@@ -43,5 +43,10 @@ class NotificationRuleFactory extends Factory
     public function forPetitionDeadline(): static
     {
         return $this->state(fn (): array => ['anchor' => NotificationRuleAnchor::PETITION_DEADLINE]);
+    }
+
+    public function withRecipients(NotificationRuleRecipient ...$recipients): static
+    {
+        return $this->state(fn (): array => ['recipients' => $recipients]);
     }
 }

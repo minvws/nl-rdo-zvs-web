@@ -1,5 +1,6 @@
 @use (App\Enums\Authorization\Permission)
 @use (App\Enums\OptionalFormFieldSetting)
+@use (App\Enums\RevisedDecisionReason)
 
 @section ('pageTitle', __('petition.create_in') . ' ' . ActiveDepartment::getActiveDepartment()?->name)
 
@@ -138,6 +139,32 @@
                         </div>
                     @endif
 
+                    @if ($petitionTypeConfiguration['revised_decision_reason'] !== OptionalFormFieldSetting::EXCLUDED)
+                        <div class="form-input-group">
+                            <x-input-label
+                                for="revised_decision_reason"
+                                :required="$petitionTypeConfiguration['revised_decision_reason'] === OptionalFormFieldSetting::REQUIRED"
+                                :content="__('petition.revised_decision_reason')" />
+                            <x-input-error
+                                id="revised_decision_reason-error"
+                                :messages="$errors->get('revised_decision_reason')" />
+                            <select
+                                class="form-select @error('revised_decision_reason') input-error @enderror"
+                                id="revised_decision_reason"
+                                aria-describedby="revised_decision_reason-error"
+                                name="revised_decision_reason">
+                                <option value="">{{ __('general.select') }}</option>
+                                @foreach (RevisedDecisionReason::cases() as $reason)
+                                    <option
+                                        value="{{ $reason->value }}"
+                                        @selected ($reason->value === old('revised_decision_reason'))>
+                                        {{ $reason->label() }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
+
                     <div class="form-input-group">
                         <x-input-label
                             for="date_of_entry"
@@ -155,6 +182,28 @@
                             value="{{ Form::old('date_of_entry', now()->toDateString()) }}"
                             step="1" />
                     </div>
+
+                    @if ($petitionTypeConfiguration['decision_period_weeks'] !== OptionalFormFieldSetting::EXCLUDED)
+                        <div class="form-input-group">
+                            <x-input-label
+                                for="decision_period_weeks"
+                                :required="$petitionTypeConfiguration['decision_period_weeks'] === OptionalFormFieldSetting::REQUIRED"
+                                :content="__('petition.decision_period_weeks')" />
+                            <x-input-error
+                                id="decision_period_weeks-error"
+                                :messages="$errors->get('decision_period_weeks')" />
+                            <input
+                                class="form-control @error('decision_period_weeks') input-error @enderror"
+                                id="decision_period_weeks"
+                                aria-describedby="decision_period_weeks-error"
+                                type="number"
+                                name="decision_period_weeks"
+                                min="1"
+                                max="52"
+                                step="1"
+                                value="{{ Form::old('decision_period_weeks') }}" />
+                        </div>
+                    @endif
                 </fieldset>
                 <div class="button-container">
                     <x-primary-button>{{ __('general.create') }}</x-primary-button>

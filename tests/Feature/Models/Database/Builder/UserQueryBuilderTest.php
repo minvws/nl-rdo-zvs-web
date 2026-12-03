@@ -60,4 +60,13 @@ class UserQueryBuilderTest extends FeatureTestCase
         $this->assertTrue($assignedUsers->contains($assignedUser->id));
         $this->assertFalse($assignedUsers->contains($notAssignedUserInDepartmentA->id));
     }
+
+    public function testActiveAndInactive(): void
+    {
+        $activeUser = User::factory()->create();
+        $inactiveUser = User::factory()->inactive()->create();
+
+        $this->assertEquals([$activeUser->id], User::query()->active()->pluck('id')->all());
+        $this->assertEquals([$inactiveUser->id], User::query()->inactive()->pluck('id')->all());
+    }
 }

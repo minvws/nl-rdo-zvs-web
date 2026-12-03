@@ -287,6 +287,32 @@ class BeslisPeriodGeneratorTest extends TestCase
         }
     }
 
+    #[Test]
+    public function testHerzieningBobDeadlineIsNotMovedToAWorkingDay(): void
+    {
+        // 2025-01-01 is a Wednesday, so a term of 3 days ends on Saturday 2025-01-04
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_REVISED_DECISION, '2025-01-01', 3),
+        ]);
+
+        $this->assertSame(self::dateRange('2025-01-02', '2025-01-04'), $this->budgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame([], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-04'], $this->deadlineDates($calendar, TermType::DECISION_PERIOD));
+    }
+
+    #[Test]
+    public function testHerzieningBobDeadlineIsNotMovedOverAPublicHoliday(): void
+    {
+        FakeLegalTermDeadlineCalculator::bind($this->app, ['2025-01-06']);
+
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_REVISED_DECISION, '2025-01-01', 5),
+        ]);
+
+        $this->assertSame([], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-06'], $this->deadlineDates($calendar, TermType::DECISION_PERIOD));
+    }
+
     /**
      * @return array<string, array{PetitionEventType, DecisionPeriodType}>
      */

@@ -45,7 +45,9 @@ class IGSValidatorTest extends TestCase
                 'event' => PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED->label(),
                 'required_events' => PetitionEventType::RECEIPT_OF_OBJECTION->label()
                     . ' ' . __('general.or') . ' '
-                    . PetitionEventType::PETITION_RECEIVED->label(),
+                    . PetitionEventType::PETITION_RECEIVED->label()
+                    . ' ' . __('general.or') . ' '
+                    . PetitionEventType::RECEIPT_OF_REVISED_DECISION->label(),
             ]),
             $result->getErrors()['general'],
         );

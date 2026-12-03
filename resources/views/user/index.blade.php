@@ -1,3 +1,6 @@
+@use (App\Enums\UserActiveFilter)
+@use (App\Enums\UserCriteria)
+
 @section ('pageTitle', __('user.model_plural'))
 <x-app-layout>
     <x-slot name="header">
@@ -17,6 +20,39 @@
     </x-slot>
 
     <section class="mt-5">
+        <div class="visually-grouped visually-grouped--horizontal filters">
+            <form
+                data-auto-submit="form"
+                method="get"
+                action="{{ route(RouteName::ADMIN_USER_INDEX) }}">
+                <div
+                    class="form-filter-group form-filter-group--horizontal"
+                    data-filter-group="active">
+                    <x-input-label
+                        class="form-label"
+                        for="filter_active"
+                        :content="__('user.filter.active.label')" />
+                    <select
+                        data-auto-submit="input"
+                        id="filter_active"
+                        name="{{ sprintf('filter[%s]', UserCriteria::ACTIVE->value) }}"
+                        class="form-select">
+                        @foreach ($activeFilters as $activeFilter)
+                            <option
+                                value="{{ $activeFilter->value }}"
+                                @selected (
+                                    request(sprintf('filter.%s', UserCriteria::ACTIVE->value)) === $activeFilter->value ||
+                                    (! request()->has(sprintf('filter.%s', UserCriteria::ACTIVE->value)) &&
+                                        $activeFilter === UserActiveFilter::ACTIVE)
+                                )>
+                                {{ $activeFilter->label() }}
+                            </option>
+                        @endforeach
+                    </select>
+                </div>
+            </form>
+        </div>
+
         <div class="visually-grouped">
             <table>
                 <thead>

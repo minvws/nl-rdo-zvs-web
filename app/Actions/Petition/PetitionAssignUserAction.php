@@ -60,13 +60,11 @@ readonly class PetitionAssignUserAction
             },
         );
 
-        if ($assignmentRole === AssignmentRole::PRIMARY) {
-            $this->evaluateNotificationRules($petition);
-        }
+        $this->evaluateNotificationRules($petition);
     }
 
     /**
-     * A new primary assignee gets the notifications that are already due, instead of waiting for the daily job. The
+     * A new assignee gets the notifications that are already due, instead of waiting for the daily job. The
      * assignment is saved by now, so a failing notification must not fail it; the daily job tries again.
      */
     private function evaluateNotificationRules(Petition $petition): void

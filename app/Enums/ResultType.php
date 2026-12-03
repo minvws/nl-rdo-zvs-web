@@ -20,6 +20,7 @@ enum ResultType: string
     case RECONSIDERED = 'reconsidered';
     case ALREADY_PUBLIC = 'already_public';
     case OTHER = 'other';
+    case REVISED_OBJECTION_DECISION = 'revised_objection_decision';
 
     /**
      * Returns the PetitionEventTypes that may be added after a FINAL_RESULT with this result type.
@@ -49,6 +50,7 @@ enum ResultType: string
             self::RECONSIDERED => __('result_type.default.reconsidered'),
             self::ALREADY_PUBLIC => __('result_type.default.already_public'),
             self::OTHER => __('result_type.default.other'),
+            self::REVISED_OBJECTION_DECISION => __('result_type.default.revised_objection_decision'),
         };
     }
 
@@ -58,7 +60,13 @@ enum ResultType: string
     public static function getGroupedForPetitionType(PetitionVariant $petitionType): array
     {
         $all = self::getForPetitionType($petitionType);
-        $withDecision = [self::FINAL_DECISION, self::FINAL_DECISION_55_REQUEST, self::REJECTED, self::DISMISSED];
+        $withDecision = [
+            self::FINAL_DECISION,
+            self::FINAL_DECISION_55_REQUEST,
+            self::REJECTED,
+            self::DISMISSED,
+            self::REVISED_OBJECTION_DECISION,
+        ];
 
         return [
             'with' => array_values(array_filter(
@@ -97,6 +105,11 @@ enum ResultType: string
                 self::FINAL_DECISION,
                 self::WITHDRAWN,
                 self::OTHER,
+            ],
+            PetitionVariant::HERZIENING_BOB => [
+                self::REVISED_OBJECTION_DECISION,
+                self::WITHDRAWN,
+                self::FORWARDED,
             ],
             PetitionVariant::WOO_VERZOEK => [
                 self::FINAL_DECISION,

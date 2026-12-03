@@ -392,8 +392,14 @@ class Petition extends EloquentModel implements DepartmentAwareInterface, Timeli
             return true;
         }
 
-        // Verzet and civiele procedure only exist in the term engine V2, there are no V1 terms to fall back on.
-        if (in_array($this->petitionType->type, [PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE], true)) {
+        // These variants only exist in the term engine V2, there are no V1 terms to fall back on.
+        if (
+            in_array($this->petitionType->type, [
+                PetitionVariant::VERZET,
+                PetitionVariant::CIVIELE_PROCEDURE,
+                PetitionVariant::HERZIENING_BOB,
+            ], true)
+        ) {
             return true;
         }
 

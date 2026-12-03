@@ -22,6 +22,12 @@ return [
     'anchor' => 'Actie',
     'anchor_hint' => 'Wat gebeurt er of is er gebeurd met deze gebeurtenis?',
     'active' => 'Actief',
+    'recipients_label' => 'Ontvangers',
+    'recipients_hint' => 'Wie moeten deze notificatie ontvangen?',
+    'recipients' => [
+        'primary_assignee' => 'Behandelaar',
+        'secondary_assignee' => 'Achtervang',
+    ],
     'event_type_has_no_end' => 'Deze gebeurtenis heeft geen einddatum.',
 
     'anchors' => [
@@ -61,7 +67,10 @@ return [
     'date_placeholder' => '[datum]',
     'mail' => [
         'subject' => 'Notificatie voor zaak :number',
-        'greeting' => 'Beste behandelaar,',
+        'greetings' => [
+            'primary_assignee' => 'Beste behandelaar,',
+            'secondary_assignee' => 'Beste achtervang,',
+        ],
         'intro' => 'Er is een notificatie aangemaakt op zaak :number.',
         'instruction' => 'Log in op het zaakvolgsysteem en bekijk de notificatie bij de notificatiebel.',
         'regarding' => 'Betreft: :regarding',

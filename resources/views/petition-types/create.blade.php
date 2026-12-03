@@ -39,7 +39,7 @@
                     class="form-select"
                     id="petition-type-type"
                     name="type">
-                    @foreach (PetitionVariant::cases() as $type)
+                    @foreach (PetitionVariant::enabled() as $type)
                         <option
                             value="{{ $type->value }}"
                             @selected ($type->value === Form::old('type'))>

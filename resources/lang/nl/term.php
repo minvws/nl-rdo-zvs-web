@@ -71,6 +71,7 @@ return [
         'reconsidered' => 'Bij nader inzien burgervraag',
         'already_public' => 'Verzoek betrof reeds openbare informatie',
         'other' => 'Anders',
+        'revised_objection_decision' => 'Herziene beslissing op bezwaar',
     ],
     'hearing_date' => 'Hoorzitting',
     'letter_of_suspension_sent' => [
@@ -91,6 +92,7 @@ return [
     'court_session' => 'Zitting',
     'statement_of_defence' => 'Deadline verweerschrift',
     'receipt_of_civil_proceeding' => 'Ontvangst civiele procedure',
+    'receipt_of_revised_decision' => 'Ontvangst',
     'receipt_appeal_not_timely' => 'Ontvangst BNT',
     'suspension_end' => 'Einde opschorting',
     'unspecified_adjournment' => 'Ongespecificeerde aanhouding',
@@ -174,6 +176,7 @@ return [
             'date_must_be_in_term' => ':event kan alleen worden toegevoegd binnen de :term',
             'date_after_statutory_term' => ':event kan niet worden toegevoegd na de wettelijke beslistermijn',
             'date_already_in_suspension' => 'Er is al een actieve opschortingsperiode op deze datum',
+            'date_must_be_after_decision_period' => 'De datum van :event moet na het verlopen van de beslistermijn (:deadline) liggen',
             'date_must_be_after_dependency' => 'De datum van :event moet na de datum van :dependency liggen',
             'date_must_be_in_suspension' => 'De datum valt niet binnen een actieve opschortingsperiode',
             'last_event_must_be_one_of' => 'De laatste gebeurtenis moet een van de volgende zijn: :events',

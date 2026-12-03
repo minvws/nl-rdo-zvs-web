@@ -13,6 +13,11 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use stdClass;
 
+use function is_string;
+use function json_decode;
+
+use const JSON_THROW_ON_ERROR;
+
 final readonly class GenericApiController
 {
     public function __construct(
@@ -31,9 +36,24 @@ final readonly class GenericApiController
         $config = $this->configService->getTableConfig($table);
 
         $query = $this->queryBuilder->buildQuery($table, $config, $request);
-        $result = $this->paginateQuery($query, $request);
+        $result = $this->paginateQuery($query, $request)
+            ->through(fn(stdClass $row): stdClass => $this->decodeJsonFields($row, $config));
 
         return $this->responseFactory->json($this->formatCollectionResource($result, $config));
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function decodeJsonFields(stdClass $row, array $config): stdClass
+    {
+        foreach ($this->configService->getJsonFields($config) as $field) {
+            if (is_string($row->{$field} ?? null)) {
+                $row->{$field} = json_decode($row->{$field}, true, flags: JSON_THROW_ON_ERROR);
+            }
+        }
+
+        return $row;
     }
 
     /**

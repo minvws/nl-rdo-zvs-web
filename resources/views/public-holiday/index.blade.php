@@ -19,6 +19,8 @@
         </div>
     </x-slot>
     <section class="mt-5">
+        <h2>{{ __('public_holiday.yearly_command_title') }}</h2>
+        <p>{{ __('public_holiday.yearly_command_explanation') }}</p>
         <div class="visually-grouped">
             <table>
                 <caption class="visually-hidden">

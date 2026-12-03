@@ -24,6 +24,7 @@ use function array_map;
 use function array_unique;
 use function array_values;
 use function count;
+use function in_array;
 use function sprintf;
 
 class TermEngineV2PetitionSeederTest extends FeatureTestCase
@@ -34,6 +35,11 @@ class TermEngineV2PetitionSeederTest extends FeatureTestCase
         $this->seed(DatabaseSeeder::class);
 
         foreach (TermEngineV2PetitionSeeder::scenarios() as $scenario) {
+            // Disabled variants are not seeded
+            if (!in_array($scenario['variant'], PetitionVariant::enabled(), true)) {
+                continue;
+            }
+
             $petition = Petition::query()->where('name', $scenario['title'])->sole();
 
             $this->assertTrue($petition->isTermEngineConverted(), $scenario['name']);
@@ -119,7 +125,7 @@ class TermEngineV2PetitionSeederTest extends FeatureTestCase
             }
         }
 
-        foreach ([PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK, PetitionVariant::KLACHT, PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE] as $variant) {
+        foreach (PetitionVariant::enabled() as $variant) {
             foreach (ResultType::getForPetitionType($variant) as $resultType) {
                 $this->assertArrayHasKey($resultType->value, $used[$variant->value] ?? [], $variant->value);
             }

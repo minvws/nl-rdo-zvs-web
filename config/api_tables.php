@@ -10,6 +10,7 @@ return [
     |
     | This configuration defines which tables can be exposed via the generic
     | API endpoints and which fields are allowed to be shown for each table.
+    | Fields listed under 'json_fields' hold JSON and are returned decoded.
     |
     */
 
@@ -176,11 +177,14 @@ return [
                 'anchor',
                 'event_type',
                 'offset_days',
-                'recipient',
+                'recipients',
                 'active',
                 'active_from',
                 'created_at',
                 'updated_at',
+            ],
+            'json_fields' => [
+                'recipients',
             ],
             'filterable_fields' => [
                 'department_id',

@@ -28,12 +28,12 @@ class PetitionTypeFactory extends Factory
 
             'department_id' => Department::factory(),
             'name' => $this->faker->sentence(3),
-            // Verzet and civiele procedure always use term engine V2, so exclude them for the tests using this factory that expect V1 support
+            // Newer PetitionVariants always use term engine V2, so exclude them for the tests using this factory that expect V1 support
             'type' => $this->faker->randomElement(array_filter(
                 PetitionVariant::cases(),
                 static fn (PetitionVariant $variant): bool => !in_array(
                     $variant,
-                    [PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE],
+                    [PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE, PetitionVariant::HERZIENING_BOB],
                     true,
                 ),
             )),

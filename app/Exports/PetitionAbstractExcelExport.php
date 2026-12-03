@@ -71,7 +71,9 @@ abstract class PetitionAbstractExcelExport implements WithTitle, WithMapping, Wi
             ->when($this->criteria->petitionCategory instanceof PetitionCategory, function (Builder $query): void {
                 Assert::isInstanceOf($this->criteria->petitionCategory, PetitionCategory::class);
                 $query->where('petition_category_id', $this->criteria->petitionCategory->id);
-            });
+            })
+            ->orderByDesc('date_of_entry')
+            ->orderBy('id');
     }
 
     /**

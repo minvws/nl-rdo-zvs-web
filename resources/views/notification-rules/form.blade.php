@@ -1,4 +1,5 @@
 @use (App\Enums\NotificationRuleAnchor)
+@use (App\Enums\NotificationRuleRecipient)
 @use (App\Enums\NotificationRuleTiming)
 @use (App\Enums\PetitionEventType)
 @use (App\Enums\RouteName)
@@ -8,6 +9,11 @@
     $selectedEventType = old('event_type', request()->query('event_type', $notificationRule?->event_type->value));
     $selectedAnchor = old('anchor', request()->query('anchor', $notificationRule?->anchor->value));
     $selectedTiming = old('timing', $notificationRule?->timing()->value);
+    $selectedRecipients = old(
+        'recipients',
+        $notificationRule?->recipients->map(static fn (NotificationRuleRecipient $recipient): string => $recipient->value)->all()
+            ?? [NotificationRuleRecipient::PRIMARY_ASSIGNEE->value],
+    );
     $eventTypeHasEnd = NotificationRuleAnchorResolver::hasEndDate(PetitionEventType::tryFrom((string) $selectedEventType));
 @endphp
 
@@ -135,6 +141,33 @@
                     <span>{{ __('notification_rule.days_unit') }}</span>
                 </div>
             </div>
+            <fieldset
+                class="form-group"
+                aria-describedby="recipients-hint recipients-error">
+                <legend>
+                    {{ __('notification_rule.recipients_label') }}
+                    <span class="label__addition">({{ __('general.required') }})</span>
+                </legend>
+                <p
+                    id="recipients-hint"
+                    class="form-legend__help">
+                    {{ __('notification_rule.recipients_hint') }}
+                </p>
+                <x-input-error
+                    id="recipients-error"
+                    :messages="$errors->get('recipients')" />
+                @foreach (NotificationRuleRecipient::cases() as $recipient)
+                    <div class="checkbox">
+                        <input
+                            type="checkbox"
+                            id="recipients-{{ $recipient->value }}"
+                            name="recipients[]"
+                            value="{{ $recipient->value }}"
+                            @checked (in_array($recipient->value, (array) $selectedRecipients, true)) />
+                        <label for="recipients-{{ $recipient->value }}">{{ $recipient->label() }}</label>
+                    </div>
+                @endforeach
+            </fieldset>
             <div class="checkbox">
                 <input
                     type="hidden"

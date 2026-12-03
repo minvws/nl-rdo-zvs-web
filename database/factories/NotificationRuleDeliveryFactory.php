@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\NotificationRuleRecipient;
 use App\Models\NotificationRule;
 use App\Models\NotificationRuleDelivery;
 use App\Models\Petition;
@@ -25,6 +26,7 @@ class NotificationRuleDeliveryFactory extends Factory
         return [
             'notification_rule_id' => NotificationRule::factory(),
             'petition_id' => Petition::factory(),
+            'recipient' => NotificationRuleRecipient::PRIMARY_ASSIGNEE,
             'anchor_date' => CalendarDate::today(),
             'trigger_date' => CalendarDate::today(),
         ];

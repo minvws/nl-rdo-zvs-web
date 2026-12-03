@@ -74,7 +74,9 @@ class BNTValidatorTest extends TestCase
                 'event' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->label(),
                 'required_events' => PetitionEventType::RECEIPT_OF_OBJECTION->label()
                     . ' ' . __('general.or') . ' '
-                    . PetitionEventType::PETITION_RECEIVED->label(),
+                    . PetitionEventType::PETITION_RECEIVED->label()
+                    . ' ' . __('general.or') . ' '
+                    . PetitionEventType::RECEIPT_OF_REVISED_DECISION->label(),
             ]),
             $result->getErrors()['general'],
         );

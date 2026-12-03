@@ -33,6 +33,13 @@ iRealisatie is developing a modern case management system to support these proce
 > You might see a warning about a missing connection pgsql driver (database) and a `telescope_entries` table related query. The migrations (step 9) will fix this issue. You can ignore it for now.
 
 
+#### Quick start with Task
+
+If you have [Task](https://taskfile.dev) installed, after cloning and `cd zvs` you can set everything up with `task init` (creates `.env`, installs dependencies, starts the containers, builds the frontend and seeds the database). Day to day, use `task docker:up` to start the app. Run `task --list` to see all available tasks.
+
+> [!WARNING]
+> Do not run `sail up -d` without a service name: that also builds the `e2e-tests` image, which is only needed for the end-to-end tests. Use `task docker:up` or `sail up -d laravel.test`.
+
 #### installing the application in sail
 
    For more information see: https://laravel.com/docs/12.x/sail#installing-sail-into-existing-applications
@@ -94,6 +101,8 @@ CSP_ENABLED=false
 
 #### Running tests in your dev-env
 
+Each command below also has a Task equivalent: `task test:db:create`, `task test:db:reset`, `task test:quality`, `task test`, `task test:dev`.
+
 In order to run the test suite in your dev env. Simply use sail to run the quality assurance tests on your
 docker container:
 
@@ -134,6 +143,9 @@ If you need to enable or disable feature flags, you can do so by setting these v
 
 ```
 TERM_ENGINE_V2_ENABLED=true|false
+PETITION_VARIANT_VERZET_ENABLED=true|false (default false)
+PETITION_VARIANT_CIVIELE_PROCEDURE_ENABLED=true|false (default false)
+PETITION_VARIANT_HERZIENING_BOB_ENABLED=true|false (default true)
 ```
 
 All feature flags are documented in the `config/app.php` file features array.

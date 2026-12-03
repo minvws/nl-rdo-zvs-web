@@ -31,7 +31,7 @@ class NotificationRuleTest extends FeatureTestCase
         $this->assertSame(-3, $rule->offset_days);
         $this->assertSame(NotificationRuleTiming::BEFORE, $rule->timing());
         $this->assertSame(3, $rule->numberOfDays());
-        $this->assertSame(NotificationRuleRecipient::PRIMARY_ASSIGNEE, $rule->recipient);
+        $this->assertSame([NotificationRuleRecipient::PRIMARY_ASSIGNEE], $rule->recipients->all());
         $this->assertTrue($rule->active);
         $this->assertSame('2026-10-12', $rule->active_from->toDateString());
     }

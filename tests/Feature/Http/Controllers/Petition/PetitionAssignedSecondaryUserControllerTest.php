@@ -6,13 +6,19 @@ namespace Tests\Feature\Http\Controllers\Petition;
 
 use App\Enums\AssignmentRole;
 use App\Enums\Authorization\Permission;
+use App\Enums\NotificationRuleAnchor;
+use App\Enums\NotificationRuleRecipient;
+use App\Enums\PetitionEventType;
 use App\Enums\RouteName;
 use App\Models\Department;
+use App\Models\NotificationRule;
 use App\Models\Petition;
 use App\Models\PetitionAssignment;
+use App\Models\PetitionEvent;
 use App\Models\User;
-use App\Services\NotificationRule\NotificationRuleEvaluator;
-use Mockery;
+use App\Notifications\NotificationRuleTriggered;
+use App\ValueObjects\CalendarDate;
+use Illuminate\Support\Facades\Notification;
 use Tests\Feature\FeatureTestCase;
 
 class PetitionAssignedSecondaryUserControllerTest extends FeatureTestCase
@@ -77,14 +83,24 @@ class PetitionAssignedSecondaryUserControllerTest extends FeatureTestCase
         $this->assertEquals($secondaryUser->id, $secondAssignment?->user_id);
     }
 
-    public function testUpdateAssignedSecondaryUserDoesNotEvaluateNotificationRules(): void
+    public function testUpdateAssignedSecondaryUserSendsTheNotificationsThatAreAlreadyDue(): void
     {
-        $evaluator = Mockery::mock(NotificationRuleEvaluator::class);
-        $evaluator->shouldNotReceive('evaluate');
-        $this->app->instance(NotificationRuleEvaluator::class, $evaluator);
+        Notification::fake();
 
         $department = Department::factory()->create();
         $petition = Petition::factory()->recycle($department)->create();
+        PetitionEvent::factory()->for($petition)->withType(PetitionEventType::ACTUAL_DISCLOSURE)->create([
+            'date' => CalendarDate::today(),
+        ]);
+        NotificationRule::factory()
+            ->recycle($department)
+            ->withRecipients(NotificationRuleRecipient::SECONDARY_ASSIGNEE)
+            ->create([
+                'anchor' => NotificationRuleAnchor::EVENT_DATE,
+                'event_type' => PetitionEventType::ACTUAL_DISCLOSURE,
+                'offset_days' => 0,
+                'active_from' => CalendarDate::today(),
+            ]);
         $secondaryUser = User::factory()->recycle($department)->create();
 
         $authUser = User::factory()->withPermissions(Permission::PETITION_WRITE)->fullyVerified()->create();
@@ -96,6 +112,8 @@ class PetitionAssignedSecondaryUserControllerTest extends FeatureTestCase
                 'user_id' => $secondaryUser->id->toString(),
             ])
             ->assertRedirect();
+
+        Notification::assertSentTo($secondaryUser, NotificationRuleTriggered::class);
     }
 
     public function testUpdateAssignedSecondaryUserWithHtmx(): void

@@ -28,6 +28,12 @@ return [
         CustomCostType::SUBSIDY_REPAYMENT->value,
         CustomCostType::OTHER->value,
     ],
+    PetitionVariant::HERZIENING_BOB->value => [
+        CustomCostType::LEGAL_COSTS->value,
+        CustomCostType::STATUTORY_INTEREST->value,
+        CustomCostType::SUBSIDY_REPAYMENT->value,
+        CustomCostType::OTHER->value,
+    ],
     PetitionVariant::BEZWAAR->value => [
         CustomCostType::LEGAL_COSTS->value,
         CustomCostType::STATUTORY_INTEREST->value,

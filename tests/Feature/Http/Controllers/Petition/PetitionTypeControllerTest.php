@@ -12,6 +12,7 @@ use App\Models\PetitionStatus;
 use App\Models\PetitionType;
 use App\Models\User;
 use Tests\Feature\FeatureTestCase;
+use Tests\Helpers\ConfigHelper;
 
 use function __;
 
@@ -71,7 +72,7 @@ class PetitionTypeControllerTest extends FeatureTestCase
 
     public function testStore(): void
     {
-        $type = $this->faker->randomElement(PetitionVariant::cases());
+        $type = $this->faker->randomElement(PetitionVariant::enabled());
         $department = Department::factory()->create();
         $name = $this->faker->name();
 
@@ -95,6 +96,45 @@ class PetitionTypeControllerTest extends FeatureTestCase
         $this->assertDatabaseHas(PetitionStatus::class, [
             'petition_type_id' => $petitionType->id->toString(),
         ]);
+    }
+
+    public function testStoreRejectsDisabledVariants(): void
+    {
+        ConfigHelper::set('app.features.petition_variants.verzet', false);
+        ConfigHelper::set('app.features.petition_variants.civiele_procedure', false);
+
+        $department = Department::factory()->create();
+        $authUser = User::factory()->withPermissionsAndDepartment($department, Permission::PETITION_TYPE_WRITE)->fullyVerified()->create();
+
+        foreach ([PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE] as $type) {
+            $this->beUser($authUser, true, $department)
+                ->postByRoute(RouteName::DEPARTMENTS_ADMIN_PETITION_TYPES_CREATE, ['department' => $department], [
+                    'name' => 'Disabled variant',
+                    'type' => $type->value,
+                    'active' => true,
+                ])
+                ->assertSessionHasErrors('type');
+        }
+
+        $this->assertDatabaseMissing(PetitionType::class, ['name' => 'Disabled variant']);
+    }
+
+    public function testStoreAcceptsVariantsThatAreEnabled(): void
+    {
+        ConfigHelper::set('app.features.petition_variants.verzet', true);
+
+        $department = Department::factory()->create();
+        $authUser = User::factory()->withPermissionsAndDepartment($department, Permission::PETITION_TYPE_WRITE)->fullyVerified()->create();
+
+        $this->beUser($authUser, true, $department)
+            ->postByRoute(RouteName::DEPARTMENTS_ADMIN_PETITION_TYPES_CREATE, ['department' => $department], [
+                'name' => 'Enabled variant',
+                'type' => PetitionVariant::VERZET->value,
+                'active' => true,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas(PetitionType::class, ['name' => 'Enabled variant']);
     }
 
     public function testEdit(): void

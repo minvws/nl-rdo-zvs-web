@@ -43,6 +43,20 @@ class ApiTableConfigurationServiceTest extends TestCase
         $this->assertEquals(['id', 'name', 'email'], $fields);
     }
 
+    public function testGetJsonFieldsReturnsTheConfiguredJsonFields(): void
+    {
+        $this->assertSame(['recipients'], $this->service->getJsonFields(['json_fields' => ['recipients']]));
+        $this->assertSame([], $this->service->getJsonFields(['fields' => ['id']]));
+    }
+
+    public function testGetFilterableFieldsSkipsJsonFields(): void
+    {
+        $config = ['fields' => ['id', 'recipients'], 'json_fields' => ['recipients']];
+        $request = new Request(['id' => 'abc', 'recipients' => 'primary_assignee']);
+
+        $this->assertSame(['id' => 'abc'], $this->service->getFilterableFields($config, $request));
+    }
+
     public function testGetPaginationOptionsEnforcesMaxPerPage(): void
     {
         $request = new Request(['per_page' => '999']);

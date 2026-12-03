@@ -39,6 +39,26 @@ class PetitionQueryBuilderSortTest extends FeatureTestCase
         $this->assertOrder(PetitionCriteria::NAME, $petition1, $petition2);
     }
 
+    public function testSortByDateOfEntry(): void
+    {
+        $petition1 = Petition::factory()->create([
+            'date_of_entry' => CalendarDate::createFromFormat('d-m-Y', '1-1-2000'),
+        ]);
+        $petition2 = Petition::factory()->create([
+            'date_of_entry' => CalendarDate::createFromFormat('d-m-Y', '1-1-2001'),
+        ]);
+
+        $this->assertOrder(PetitionCriteria::DATE_OF_ENTRY, $petition1, $petition2);
+    }
+
+    public function testSortByCreatedAt(): void
+    {
+        $petition1 = Petition::factory()->create(['created_at' => '2000-01-01 10:00:00']);
+        $petition2 = Petition::factory()->create(['created_at' => '2001-01-01 10:00:00']);
+
+        $this->assertOrder(PetitionCriteria::CREATED_AT, $petition1, $petition2);
+    }
+
     public function testSortByDeadlineAt(): void
     {
         $petition1 = Petition::factory()->create([

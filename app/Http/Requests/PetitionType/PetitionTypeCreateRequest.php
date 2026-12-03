@@ -29,7 +29,7 @@ class PetitionTypeCreateRequest extends FormRequest
             ],
             'type' => [
                 'required',
-                Rule::enum(PetitionVariant::class),
+                Rule::enum(PetitionVariant::class)->only(PetitionVariant::enabled()),
             ],
             'active' => [
                 'boolean',

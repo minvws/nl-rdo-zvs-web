@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Models\Database\Builder;
 
+use App\Enums\AssignedUserFilterOption;
 use App\Enums\AssignmentRole;
 use App\Enums\ContactRole;
 use App\Enums\ContactType;
@@ -88,11 +89,42 @@ class PetitionQueryBuilderFilterTest extends FeatureTestCase
 
         $petitionWithoutAssignee = Petition::factory()->create();
 
-        $request = new Request(['filter' => [PetitionCriteria::ASSIGNED_USER->value => 'none']]);
+        $request = new Request(['filter' => [PetitionCriteria::ASSIGNED_USER->value => AssignedUserFilterOption::NONE->value]]);
         $results = PetitionQueryBuilder::make($request)->get();
 
         $this->assertCount(1, $results);
         $this->assertEquals($petitionWithoutAssignee->id->toString(), $results->first()->id->toString());
+    }
+
+    public function testAssignedUserFilterInactive(): void
+    {
+        $petitionWithInactivePrimary = $this->createPetitionAssignedTo([
+            AssignmentRole::PRIMARY->value => User::factory()->inactive()->create(),
+        ]);
+        $petitionWithInactiveSecondary = $this->createPetitionAssignedTo([
+            AssignmentRole::PRIMARY->value => User::factory()->create(),
+            AssignmentRole::SECONDARY->value => User::factory()->inactive()->create(),
+        ]);
+        $this->createPetitionAssignedTo([AssignmentRole::PRIMARY->value => User::factory()->create()]);
+        Petition::factory()->create();
+
+        $request = new Request(['filter' => [PetitionCriteria::ASSIGNED_USER->value => AssignedUserFilterOption::INACTIVE->value]]);
+        $results = PetitionQueryBuilder::make($request)->get();
+
+        $this->assertEqualsCanonicalizing(
+            [$petitionWithInactivePrimary->id->toString(), $petitionWithInactiveSecondary->id->toString()],
+            $results->map(static fn(Petition $petition): string => $petition->id->toString())->all(),
+        );
+    }
+
+    public function testAssignedUserFilterInactiveWithoutInactiveAssignees(): void
+    {
+        $this->createPetitionAssignedTo([AssignmentRole::PRIMARY->value => User::factory()->create()]);
+        Petition::factory()->create();
+
+        $request = new Request(['filter' => [PetitionCriteria::ASSIGNED_USER->value => AssignedUserFilterOption::INACTIVE->value]]);
+
+        $this->assertCount(0, PetitionQueryBuilder::make($request)->get());
     }
 
     public function testCategoryFilter(): void
@@ -619,5 +651,23 @@ class PetitionQueryBuilderFilterTest extends FeatureTestCase
 
         $this->assertCount(1, $results);
         $this->assertEquals($expected->id->toString(), $results->first()->id->toString());
+    }
+
+    /**
+     * @param array<int, User> $assigneesByRole
+     */
+    private function createPetitionAssignedTo(array $assigneesByRole): Petition
+    {
+        $petition = Petition::factory()->create();
+
+        foreach ($assigneesByRole as $role => $assignee) {
+            PetitionAssignment::factory()->create([
+                'petition_id' => $petition->id,
+                'user_id' => $assignee->id,
+                'assignment_role' => AssignmentRole::from($role),
+            ]);
+        }
+
+        return $petition;
     }
 }

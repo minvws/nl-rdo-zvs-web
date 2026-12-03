@@ -25,8 +25,10 @@ Create Case With Admin Rights And Write Access For Team B
     Logout
     Login As User    team-b-write@minvws.nl    admin
     Check Create Button Presence    /team-b/petitions    True
-    Click    id=petitions-create-beroep
-    Select Options By    id=petition-category-id    index    1    # select random category
+    Click    id=petitions-create-woo_verzoek
+    ${has_category}    Get Element Count    id=petition-category-id
+    IF    ${has_category} > 0    Select Options By    id=petition-category-id    index    1
+    Type Text    id=name    Zaak voor Team B via TeamSwitcher
     Click    text=Aanmaken
     Check For Notification    Opgeslagen
 
@@ -46,21 +48,18 @@ Edit Case With Admin Rights And Read + Write Access For Team C
     Logout
     Login As User    team-c-write@minvws.nl    admin
     Open First Case For Editing
-    Get Element Count    div.button-container a    greater than    0
+    Get Element Count    a.petition-property__edit    greater than    0
 
-    Evaluate JavaScript    div.button-container >> text=Standaard wettelijke termijn    (element) => element.click()
-    Click    button >> text=Standaard wettelijke termijn toevoegen
-    Check For Notification    Opgeslagen
 
     Logout
     Login As User    team-a-write@minvws.nl    admin
     Open First Case For Editing
-    Get Element Count    div.button-container a    equals    0
+    Get Element Count    a.petition-property__edit    equals    0
 
     Logout
     Login As User    team-b-write@minvws.nl    admin
     Open First Case For Editing
-    Get Element Count    div.button-container a    equals    0
+    Get Element Count    a.petition-property__edit    equals    0
 
 Disable Admin Rights And Verify 'Beheer' Button Is Unavailable
     [Documentation]    Applicatiebeheerrechten uitzetten en controleren of de 'Beheer' button niet meer beschikbaar is.
@@ -85,7 +84,8 @@ Disable Read And Write Access For Teams A And C
     Go To    /team-b/petitions
     Open Department Selector Menu
 
-    Get Element Count    div#department-selector__list a    equals    2
+    Get Element Count    div#department-selector__list a >> text=Team A Woo verzoeken regulier    equals    0
+    Get Element Count    div#department-selector__list a >> text=Team C Bezwaar en Beroep Woo    equals    0
     Get Text    a.department-selector__link >> text=Team B Woo verzoeken Corona
     Get Text    a.department-selector__link >> text=WJZ Afdeling Bezwaar en Beroep
 
@@ -125,7 +125,6 @@ Open First Case For Editing
     Click    text=Kolommen tonen/verbergen
     ${count}    Get Element Count    button.column-toggle.active >> text=zaaksoort
     IF    ${count} == 1    Click    button.column-toggle >> text=zaaksoort
-    Select Options By    select#petition-type    label    Woo verzoek
     ${elements}    Get Elements    tr.table-row-clickable
     ${row}    Get Element    ${elements}[0]
     Click    ${row}

@@ -10,6 +10,7 @@ use Illuminate\Support\Arr;
 
 use function array_filter;
 use function array_key_exists;
+use function in_array;
 use function is_string;
 
 class ApiTableConfigurationService
@@ -49,6 +50,18 @@ class ApiTableConfigurationService
     }
 
     /**
+     * Fields that hold JSON in the database and are returned decoded instead of as a JSON string.
+     *
+     * @param array<string, mixed> $config
+     *
+     * @return array<string>
+     */
+    public function getJsonFields(array $config): array
+    {
+        return array_filter(Arr::array($config, 'json_fields', []), is_string(...));
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function getFilters(Request $request): array
@@ -83,9 +96,10 @@ class ApiTableConfigurationService
     {
         $filters = [];
         $filterableFields = Arr::array($config, 'fields', []);
+        $jsonFields = $this->getJsonFields($config);
 
         foreach ($filterableFields as $field) {
-            if (is_string($field) && $request->has($field)) {
+            if (is_string($field) && !in_array($field, $jsonFields, true) && $request->has($field)) {
                 $filters[$field] = $request->input($field);
             }
         }

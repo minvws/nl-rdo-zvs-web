@@ -9,7 +9,9 @@ use App\Models\Builder\Filters\ArchiveFilter;
 use App\Models\Builder\Petition\Filters\ApplicantFilter;
 use App\Models\Builder\Petition\Filters\AssignedUserFilter;
 use App\Models\Builder\Petition\Filters\CategoryFilter;
+use App\Models\Builder\Petition\Filters\CreatedAtFilter;
 use App\Models\Builder\Petition\Filters\CustomPropertyFilter;
+use App\Models\Builder\Petition\Filters\DateOfEntryFilter;
 use App\Models\Builder\Petition\Filters\DeadlineFilter;
 use App\Models\Builder\Petition\Filters\ParticularityFilter;
 use App\Models\Builder\Petition\Filters\PetitionStatusFilter;
@@ -76,6 +78,10 @@ readonly class PetitionQueryBuilder
             AllowedFilter::custom(PetitionCriteria::ASSIGNED_USER->value, new AssignedUserFilter()),
             AllowedFilter::custom(PetitionCriteria::CATEGORY->value, new CategoryFilter()),
             AllowedFilter::custom(PetitionCriteria::CUSTOM_PROPERTY->value, new CustomPropertyFilter()),
+            AllowedFilter::custom(PetitionCriteria::CREATED_FROM->value, new CreatedAtFilter('>=')),
+            AllowedFilter::custom(PetitionCriteria::CREATED_TO->value, new CreatedAtFilter('<=')),
+            AllowedFilter::custom(PetitionCriteria::DATE_OF_ENTRY_FROM->value, new DateOfEntryFilter('>=')),
+            AllowedFilter::custom(PetitionCriteria::DATE_OF_ENTRY_TO->value, new DateOfEntryFilter('<=')),
             AllowedFilter::custom(PetitionCriteria::DEADLINE_FROM->value, new DeadlineFilter('>=')),
             AllowedFilter::custom(PetitionCriteria::DEADLINE_TO->value, new DeadlineFilter('<=')),
             AllowedFilter::custom(PetitionCriteria::PETITION_TYPE->value, new PetitionTypeFilter()),
@@ -97,6 +103,8 @@ readonly class PetitionQueryBuilder
         return [
             PetitionCriteria::NUMBER->value,
             PetitionCriteria::NAME->value,
+            PetitionCriteria::CREATED_AT->value,
+            PetitionCriteria::DATE_OF_ENTRY->value,
             AllowedSort::custom(PetitionCriteria::DEADLINE_AT->value, new DeadlineSort()),
             PetitionCriteria::DEADLINE_DECISION_PERIOD->value,
             PetitionCriteria::DEADLINE_NOTICE_OF_DEFAULT->value,

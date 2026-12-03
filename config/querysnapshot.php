@@ -14,5 +14,6 @@ return [
     PetitionVariant::BEZWAAR->value => [],
     PetitionVariant::VERZET->value => [],
     PetitionVariant::CIVIELE_PROCEDURE->value => [],
+    PetitionVariant::HERZIENING_BOB->value => [],
     PetitionVariant::KLACHT->value => [],
 ];

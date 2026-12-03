@@ -131,3 +131,15 @@ tasks:
       - task: lint:phpcs
       - task: lint:phpstan
       - task: lint:phpmd
+
+  lint:rector:
+    desc: Run Rector (dry run)
+    cmd: vendor/bin/sail composer run-script rector
+
+  lint:prettier:
+    desc: Check Blade formatting with Prettier
+    cmd: vendor/bin/sail composer run-script prettier
+
+  fix:
+    desc: Auto-fix Prettier, Rector and PHPCS issues
+    cmd: vendor/bin/sail composer run-script fix

@@ -13,6 +13,7 @@ return [
         'reconsidered' => 'Bij nader inzien burgervraag (burgerbrief)',
         'already_public' => 'Verzoek betrof reeds openbare informatie (burgerbrief)',
         'other' => 'Anders',
+        'revised_objection_decision' => 'Herziene beslissing op bezwaar',
     ],
 
     // Per-department label overrides, keyed by department slug. Falls back to the "default" labels above.

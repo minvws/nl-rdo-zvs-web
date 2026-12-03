@@ -6,6 +6,7 @@ namespace Tests\Feature\Http\Controllers\Petition;
 
 use App\Enums\Authorization\DepartmentRole;
 use App\Enums\NotificationRuleAnchor;
+use App\Enums\NotificationRuleRecipient;
 use App\Enums\NotificationRuleTiming;
 use App\Enums\PetitionEventType;
 use App\Enums\PetitionVariant;
@@ -71,6 +72,20 @@ class NotificationRuleControllerTest extends FeatureTestCase
                 __('general.yes'),
             ])
             ->assertDontSee(PetitionEventType::PRIMARY_DECISION->label());
+    }
+
+    #[Test]
+    public function theIndexListsTheRecipientsOfARule(): void
+    {
+        NotificationRule::factory()
+            ->recycle($this->department)
+            ->withRecipients(NotificationRuleRecipient::PRIMARY_ASSIGNEE, NotificationRuleRecipient::SECONDARY_ASSIGNEE)
+            ->create();
+
+        $this->beUser($this->admin())
+            ->getByRoute(RouteName::DEPARTMENTS_ADMIN_NOTIFICATION_RULES_INDEX, ['department' => $this->department])
+            ->assertOk()
+            ->assertSee('Behandelaar, Achtervang');
     }
 
     #[Test]
@@ -186,6 +201,38 @@ class NotificationRuleControllerTest extends FeatureTestCase
         $this->assertSame(7, $rule->offset_days);
         $this->assertTrue($rule->active);
         $this->assertSame('2026-10-20', $rule->active_from->toDateString());
+        $this->assertSame([NotificationRuleRecipient::PRIMARY_ASSIGNEE], $rule->recipients->all());
+    }
+
+    #[Test]
+    public function aRuleCanNotifySeveralRecipients(): void
+    {
+        $this->beUser($this->admin())
+            ->postByRoute(RouteName::DEPARTMENTS_ADMIN_NOTIFICATION_RULES_CREATE, ['department' => $this->department], $this->validData([
+                'recipients' => [
+                    NotificationRuleRecipient::PRIMARY_ASSIGNEE->value,
+                    NotificationRuleRecipient::SECONDARY_ASSIGNEE->value,
+                ],
+            ]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            [NotificationRuleRecipient::PRIMARY_ASSIGNEE, NotificationRuleRecipient::SECONDARY_ASSIGNEE],
+            NotificationRule::query()->sole()->recipients->all(),
+        );
+    }
+
+    #[Test]
+    public function aNewRuleNotifiesThePrimaryAssigneeByDefault(): void
+    {
+        $content = $this->beUser($this->admin())
+            ->getByRoute(RouteName::DEPARTMENTS_ADMIN_NOTIFICATION_RULES_CREATE, ['department' => $this->department])
+            ->assertOk()
+            ->assertSee(__('notification_rule.recipients_label'))
+            ->getContent();
+        Assert::string($content);
+
+        $this->assertSame(['recipients-primary_assignee'], $this->checkedRecipients($content));
     }
 
     #[Test]
@@ -230,6 +277,9 @@ class NotificationRuleControllerTest extends FeatureTestCase
             'negative days' => [['days' => -1], 'days'],
             'too many days' => [['days' => 366], 'days'],
             'missing active' => [['active' => ''], 'active'],
+            'no recipients' => [['recipients' => []], 'recipients'],
+            'unknown recipient' => [['recipients' => ['director']], 'recipients.0'],
+            'the same recipient twice' => [['recipients' => ['secondary_assignee', 'secondary_assignee']], 'recipients.0'],
         ];
     }
 
@@ -289,6 +339,26 @@ class NotificationRuleControllerTest extends FeatureTestCase
             ->each(static fn(Crawler $radio): string => (string) $radio->attr('id'));
 
         $this->assertSame(['anchor-event_date', 'timing-after'], $checked);
+    }
+
+    #[Test]
+    public function theEditFormChecksTheRecipientsOfTheRule(): void
+    {
+        $rule = NotificationRule::factory()
+            ->recycle($this->department)
+            ->withRecipients(NotificationRuleRecipient::PRIMARY_ASSIGNEE, NotificationRuleRecipient::SECONDARY_ASSIGNEE)
+            ->create();
+
+        $content = $this->beUser($this->admin())
+            ->getByRoute(
+                RouteName::DEPARTMENTS_ADMIN_NOTIFICATION_RULES_EDIT,
+                ['department' => $this->department, 'notificationRule' => $rule->id],
+            )
+            ->assertOk()
+            ->getContent();
+        Assert::string($content);
+
+        $this->assertSame(['recipients-primary_assignee', 'recipients-secondary_assignee'], $this->checkedRecipients($content));
     }
 
     #[Test]
@@ -429,6 +499,35 @@ class NotificationRuleControllerTest extends FeatureTestCase
             ]);
     }
 
+    /**
+     * @return array<string, array{array<int, string>, string}>
+     */
+    public static function previewGreetingProvider(): array
+    {
+        return [
+            'the first chosen recipient' => [['secondary_assignee', 'primary_assignee'], 'Beste achtervang,'],
+            'an unknown recipient is skipped' => [['director', 'primary_assignee'], 'Beste behandelaar,'],
+            'no recipient chosen yet' => [[], 'Beste behandelaar,'],
+        ];
+    }
+
+    /**
+     * @param array<int, string> $recipients
+     */
+    #[Test]
+    #[DataProvider('previewGreetingProvider')]
+    public function thePreviewGreetsTheFirstChosenRecipient(array $recipients, string $greeting): void
+    {
+        $this->beUser($this->admin())
+            ->postByRoute(
+                RouteName::DEPARTMENTS_ADMIN_NOTIFICATION_RULES_PREVIEW,
+                ['department' => $this->department],
+                $this->validData(['recipients' => $recipients]),
+            )
+            ->assertOk()
+            ->assertSee($greeting);
+    }
+
     #[Test]
     public function thePreviewOfANotificationOnTheDayShowsADatePlaceholder(): void
     {
@@ -489,6 +588,17 @@ class NotificationRuleControllerTest extends FeatureTestCase
             'timing' => NotificationRuleTiming::AFTER->value,
             'days' => '7',
             'active' => '1',
+            'recipients' => [NotificationRuleRecipient::PRIMARY_ASSIGNEE->value],
         ], $override);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function checkedRecipients(string $content): array
+    {
+        return new Crawler($content)
+            ->filter('input[name="recipients[]"]:checked')
+            ->each(static fn(Crawler $checkbox): string => (string) $checkbox->attr('id'));
     }
 }

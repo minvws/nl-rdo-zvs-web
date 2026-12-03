@@ -50,6 +50,8 @@ class PetitionCreateTest extends SmokeTestCase
             'name' => OptionalFormFieldSetting::REQUIRED,
             'description' => OptionalFormFieldSetting::REQUIRED,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 

@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Services\NotificationRule;
 
+use App\Enums\AssignmentRole;
 use App\Enums\NotificationRuleAnchor;
+use App\Enums\NotificationRuleRecipient;
 use App\Enums\PetitionEventType;
 use App\Enums\RouteName;
 use App\Models\NotificationRule;
 use App\Models\Petition;
+use App\Models\PetitionAssignment;
 use App\Models\PetitionEvent;
 use App\Models\User;
 use App\Notifications\NotificationRuleTriggered;
@@ -71,6 +74,7 @@ class NotificationRuleEvaluatorTest extends FeatureTestCase
             $this->assertDatabaseHas('notification_rule_deliveries', [
                 'notification_rule_id' => $rule->id->toString(),
                 'petition_id' => $petition->id->toString(),
+                'recipient' => 'primary_assignee',
                 'anchor_date' => $eventDate,
             ]);
         } else {
@@ -292,6 +296,166 @@ class NotificationRuleEvaluatorTest extends FeatureTestCase
     }
 
     #[Test]
+    public function itNotifiesOnlyTheChosenRecipients(): void
+    {
+        Notification::fake();
+        $petition = $this->petitionWithEvent('2026-10-13', withSecondAssignee: true);
+        $rule = $this->rule($petition, [
+            'offset_days' => 7,
+            'recipients' => [NotificationRuleRecipient::SECONDARY_ASSIGNEE],
+        ]);
+
+        $this->evaluator->evaluate($petition);
+
+        Notification::assertSentTo($this->secondAssignee($petition), NotificationRuleTriggered::class);
+        Notification::assertNotSentTo($this->assignee($petition), NotificationRuleTriggered::class);
+        $this->assertDatabaseHas('notification_rule_deliveries', [
+            'notification_rule_id' => $rule->id->toString(),
+            'recipient' => 'secondary_assignee',
+        ]);
+        $this->assertDatabaseCount('notification_rule_deliveries', 1);
+    }
+
+    #[Test]
+    public function itNotifiesEveryRecipientOfTheRuleOnce(): void
+    {
+        Notification::fake();
+        $petition = $this->petitionWithEvent('2026-10-13', withSecondAssignee: true);
+        $this->rule($petition, [
+            'offset_days' => 7,
+            'recipients' => [
+                NotificationRuleRecipient::PRIMARY_ASSIGNEE,
+                NotificationRuleRecipient::SECONDARY_ASSIGNEE,
+            ],
+        ]);
+
+        $this->evaluator->evaluate($petition);
+        $this->evaluator->evaluate($petition);
+
+        Notification::assertSentToTimes($this->assignee($petition), NotificationRuleTriggered::class, 1);
+        Notification::assertSentToTimes($this->secondAssignee($petition), NotificationRuleTriggered::class, 1);
+        $this->assertDatabaseCount('notification_rule_deliveries', 2);
+    }
+
+    #[Test]
+    public function itStillNotifiesAnAchtervangThatIsAssignedLater(): void
+    {
+        Notification::fake();
+        $petition = $this->petitionWithEvent('2026-10-13');
+        $this->rule($petition, [
+            'offset_days' => 7,
+            'recipients' => [
+                NotificationRuleRecipient::PRIMARY_ASSIGNEE,
+                NotificationRuleRecipient::SECONDARY_ASSIGNEE,
+            ],
+        ]);
+
+        $this->evaluator->evaluate($petition);
+        PetitionAssignment::factory()->for($petition)->create(['assignment_role' => AssignmentRole::SECONDARY]);
+        $this->evaluator->evaluate($petition->refresh());
+
+        Notification::assertSentToTimes($this->assignee($petition), NotificationRuleTriggered::class, 1);
+        Notification::assertSentToTimes($this->secondAssignee($petition), NotificationRuleTriggered::class, 1);
+    }
+
+    #[Test]
+    public function itSkipsAnInactiveAchtervangWithoutHoldingBackThePrimaryAssignee(): void
+    {
+        Notification::fake();
+        $petition = $this->petitionWithEvent('2026-10-13', withSecondAssignee: true);
+        $this->secondAssignee($petition)->update(['active' => false]);
+        $this->rule($petition, [
+            'offset_days' => 7,
+            'recipients' => [
+                NotificationRuleRecipient::PRIMARY_ASSIGNEE,
+                NotificationRuleRecipient::SECONDARY_ASSIGNEE,
+            ],
+        ]);
+
+        $this->evaluator->evaluate($petition->refresh());
+
+        Notification::assertSentTo($this->assignee($petition), NotificationRuleTriggered::class);
+        Notification::assertNotSentTo($this->secondAssignee($petition), NotificationRuleTriggered::class);
+        $this->assertDatabaseHas('notification_rule_deliveries', ['recipient' => 'primary_assignee']);
+        $this->assertDatabaseMissing('notification_rule_deliveries', ['recipient' => 'secondary_assignee']);
+    }
+
+    #[Test]
+    public function itNotifiesAUserWithMoreThanOneRecipientRoleOnce(): void
+    {
+        Notification::fake();
+        $petition = $this->petitionWithEvent('2026-10-13');
+        $assignee = $this->giveTheAssigneeTheAchtervangRoleToo($petition);
+        $this->rule($petition, [
+            'offset_days' => 7,
+            'recipients' => [
+                NotificationRuleRecipient::PRIMARY_ASSIGNEE,
+                NotificationRuleRecipient::SECONDARY_ASSIGNEE,
+            ],
+        ]);
+
+        $this->evaluator->evaluate($petition);
+        $this->evaluator->evaluate($petition);
+
+        Notification::assertSentToTimes($assignee, NotificationRuleTriggered::class, 1);
+        Notification::assertSentTo(
+            $assignee,
+            NotificationRuleTriggered::class,
+            static fn(NotificationRuleTriggered $notification): bool => $notification->toMail($assignee)->greeting === 'Beste behandelaar,',
+        );
+        $this->assertDatabaseHas('notification_rule_deliveries', ['recipient' => 'primary_assignee']);
+        $this->assertDatabaseHas('notification_rule_deliveries', ['recipient' => 'secondary_assignee']);
+    }
+
+    #[Test]
+    public function itDoesNotNotifyAUserAgainWhenTheyTakeOnAnotherRecipientRole(): void
+    {
+        Notification::fake();
+        $petition = $this->petitionWithEvent('2026-10-13');
+        $this->rule($petition, [
+            'offset_days' => 7,
+            'recipients' => [
+                NotificationRuleRecipient::PRIMARY_ASSIGNEE,
+                NotificationRuleRecipient::SECONDARY_ASSIGNEE,
+            ],
+        ]);
+
+        $this->evaluator->evaluate($petition);
+        $assignee = $this->giveTheAssigneeTheAchtervangRoleToo($petition);
+        $this->evaluator->evaluate($petition);
+
+        Notification::assertSentToTimes($assignee, NotificationRuleTriggered::class, 1);
+        $this->assertDatabaseCount('notification_rule_deliveries', 2);
+    }
+
+    /**
+     * @return array<string, array{NotificationRuleRecipient, string}>
+     */
+    public static function greetingProvider(): array
+    {
+        return [
+            'primary assignee' => [NotificationRuleRecipient::PRIMARY_ASSIGNEE, 'Beste behandelaar,'],
+            'achtervang' => [NotificationRuleRecipient::SECONDARY_ASSIGNEE, 'Beste achtervang,'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('greetingProvider')]
+    public function itGreetsTheRecipientByTheirRole(NotificationRuleRecipient $recipient, string $greeting): void
+    {
+        $petition = $this->petitionWithEvent('2026-10-13', withSecondAssignee: true);
+        $this->rule($petition, ['offset_days' => 7, 'recipients' => [$recipient]]);
+
+        $this->evaluator->evaluate($petition);
+
+        $transport = Mail::mailer()->getSymfonyTransport();
+        $this->assertInstanceOf(ArrayTransport::class, $transport);
+        $email = $transport->messages()->first()?->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertStringContainsString($greeting, (string) $email->getHtmlBody());
+    }
+
+    #[Test]
     public function aNotificationThatFailsIsNotRecordedAsSent(): void
     {
         Event::listen(NotificationSending::class, static function (): never {
@@ -308,9 +472,10 @@ class NotificationRuleEvaluatorTest extends FeatureTestCase
         }
     }
 
-    private function petitionWithEvent(string $date): Petition
+    private function petitionWithEvent(string $date, bool $withSecondAssignee = false): Petition
     {
-        $petition = Petition::factory()->withFirstAssignee()->create();
+        $factory = Petition::factory()->withFirstAssignee();
+        $petition = ($withSecondAssignee ? $factory->withSecondAssignee() : $factory)->create();
         PetitionEvent::factory()->for($petition)->withType(PetitionEventType::ACTUAL_DISCLOSURE)->create([
             'date' => CalendarDate::create($date),
         ]);
@@ -334,6 +499,28 @@ class NotificationRuleEvaluatorTest extends FeatureTestCase
     private function assignee(Petition $petition): User
     {
         $user = $petition->refresh()->firstAssignee?->user;
+        $this->assertInstanceOf(User::class, $user);
+
+        return $user;
+    }
+
+    /**
+     * The database does not allow one user in both assignments, so the "achtervang" is only set on the loaded
+     * petition. That stands in for a future recipient role that a user can hold next to being the assignee.
+     */
+    private function giveTheAssigneeTheAchtervangRoleToo(Petition $petition): User
+    {
+        $assignee = $this->assignee($petition);
+        $achtervang = new PetitionAssignment(['assignment_role' => AssignmentRole::SECONDARY]);
+        $achtervang->setRelation('user', $assignee);
+        $petition->setRelation('secondAssignee', $achtervang);
+
+        return $assignee;
+    }
+
+    private function secondAssignee(Petition $petition): User
+    {
+        $user = $petition->refresh()->secondAssignee?->user;
         $this->assertInstanceOf(User::class, $user);
 
         return $user;

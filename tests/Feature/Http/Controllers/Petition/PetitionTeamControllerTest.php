@@ -40,6 +40,8 @@ class PetitionTeamControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::REQUIRED,
             'description' => OptionalFormFieldSetting::OPTIONAL,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 
@@ -134,6 +136,8 @@ class PetitionTeamControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::REQUIRED,
             'description' => OptionalFormFieldSetting::OPTIONAL,
             'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
 
@@ -175,6 +179,8 @@ class PetitionTeamControllerTest extends FeatureTestCase
             'name' => OptionalFormFieldSetting::REQUIRED,
             'description' => OptionalFormFieldSetting::OPTIONAL,
             'date_appealed_decision' => OptionalFormFieldSetting::OPTIONAL,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::REQUIRED,
         ]);
 

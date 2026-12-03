@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\PetitionEventType;
 use App\Enums\PetitionVariant;
 use App\Enums\ResultType;
+use App\Enums\TermType;
 use App\Enums\UnspecifiedAdjournmentMode;
 use App\ValueObjects\CalendarDate;
 use App\ValueObjects\PetitionEventData;
@@ -95,6 +96,7 @@ readonly class PetitionEventAvailabilityService
             PetitionVariant::WOO_VERZOEK => [PetitionEventType::PETITION_RECEIVED],
             PetitionVariant::VERZET => [PetitionEventType::RECEIPT_OF_OPPOSITION],
             PetitionVariant::CIVIELE_PROCEDURE => [PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING],
+            PetitionVariant::HERZIENING_BOB => [PetitionEventType::RECEIPT_OF_REVISED_DECISION],
             default => [],
         };
     }
@@ -115,7 +117,7 @@ readonly class PetitionEventAvailabilityService
             return false;
         }
 
-        if (!$this->passesEventStateRules($eventType, $currentEvents, $adjournmentMode)) {
+        if (!$this->passesEventStateRules($eventType, $petitionType, $currentEvents, $adjournmentMode)) {
             return false;
         }
 
@@ -134,11 +136,12 @@ readonly class PetitionEventAvailabilityService
 
     private function passesEventStateRules(
         PetitionEventType $eventType,
+        PetitionVariant $petitionType,
         WizardEventCollection $currentEvents,
         UnspecifiedAdjournmentMode $adjournmentMode,
     ): bool {
         return $this->passesOpenStateRules($eventType, $currentEvents)
-            && $this->passesDeadlineRules($eventType, $currentEvents, $adjournmentMode)
+            && $this->passesDeadlineRules($eventType, $petitionType, $currentEvents, $adjournmentMode)
             && $this->passesResultTypeFollowUpRules($eventType, $currentEvents)
             && $eventType->fitsOpenEvents($currentEvents);
     }
@@ -226,11 +229,16 @@ readonly class PetitionEventAvailabilityService
 
     private function passesDeadlineRules(
         PetitionEventType $eventType,
+        PetitionVariant $petitionType,
         WizardEventCollection $currentEvents,
         UnspecifiedAdjournmentMode $adjournmentMode,
     ): bool {
         return match ($eventType) {
             PetitionEventType::OPINION_OUTSIDE_TERM => $this->hasExpiredDeadline($currentEvents, $adjournmentMode),
+            PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY => $this->hasExpiredDecisionPeriod($currentEvents, $adjournmentMode),
+            // A revised decision can only be adjourned within the decision period.
+            PetitionEventType::UNSPECIFIED_ADJOURNMENT => $petitionType !== PetitionVariant::HERZIENING_BOB
+                || !$this->hasExpiredDecisionPeriod($currentEvents, $adjournmentMode),
             default => true,
         };
     }
@@ -250,6 +258,32 @@ readonly class PetitionEventAvailabilityService
         }
 
         return $deadline->isInThePast();
+    }
+
+    /**
+     * The decision period decides, a running penalty period of an earlier BNT does not block a next one.
+     */
+    private function hasExpiredDecisionPeriod(
+        WizardEventCollection $currentEvents,
+        UnspecifiedAdjournmentMode $adjournmentMode,
+    ): bool {
+        // Nothing can follow the final result, also not a BNT.
+        $hasFinalResult = $currentEvents->all()->contains(
+            static fn(PetitionEventData $event): bool => $event->type === PetitionEventType::FINAL_RESULT,
+        );
+
+        if ($hasFinalResult) {
+            return false;
+        }
+
+        $derivedState = new DerivedState()
+            ->withUnspecifiedAdjournmentMode($adjournmentMode)
+            ->addEvents($currentEvents->all())
+            ->buildCalendar();
+
+        $deadline = $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD);
+
+        return $deadline instanceof CalendarDate && $deadline->isInThePast();
     }
 
     private function hasOpenSuspension(WizardEventCollection $currentEvents): bool

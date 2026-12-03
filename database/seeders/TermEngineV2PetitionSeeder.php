@@ -11,6 +11,7 @@ use App\Enums\HearingForm;
 use App\Enums\PetitionEventType;
 use App\Enums\PetitionVariant;
 use App\Enums\ResultType;
+use App\Enums\RevisedDecisionReason;
 use App\Enums\StatusGroup;
 use App\Enums\SuspensionType;
 use App\Factories\PetitionEventDataFactory;
@@ -31,6 +32,7 @@ use function array_keys;
 use function array_map;
 use function array_slice;
 use function in_array;
+use function intdiv;
 use function max;
 use function min;
 use function sprintf;
@@ -64,6 +66,7 @@ class TermEngineV2PetitionSeeder extends Seeder
         PetitionEventType::RECEIPT_OF_COMPLAINT,
         PetitionEventType::RECEIPT_OF_OPPOSITION,
         PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING,
+        PetitionEventType::RECEIPT_OF_REVISED_DECISION,
     ];
 
     public function run(): void
@@ -74,6 +77,11 @@ class TermEngineV2PetitionSeeder extends Seeder
         $user = User::query()->where('email', 'admin@minvws.nl')->firstOrFail();
 
         foreach (self::scenarios() as $scenario) {
+            // Disabled variants have no petition types seeded, see DatabaseSeeder.
+            if (!in_array($scenario['variant'], PetitionVariant::enabled(), true)) {
+                continue;
+            }
+
             $this->createPetition($scenario, $user);
         }
     }
@@ -88,10 +96,11 @@ class TermEngineV2PetitionSeeder extends Seeder
             ...self::committeeBezwaarScenarios(),
             ...self::wooScenarios('team-a', 'WOO-verzoek'),
             ...self::wooScenarios('team-b', 'WOO-verzoek (covid-19)'),
-            ...self::teamIScenarios(),
+            ...self::teamDScenarios(),
             ...self::klachtScenarios(),
             ...self::verzetScenarios(),
             ...self::civieleProcedureScenarios(),
+            ...self::herzieningBobScenarios(),
         ];
 
         foreach (array_keys($scenarios) as $index) {
@@ -586,11 +595,11 @@ class TermEngineV2PetitionSeeder extends Seeder
     }
 
     /**
-     * Team I forwards requests to other departments, which is what the referral events are for.
+     * Team D forwards requests to other departments, which is what the referral events are for.
      *
      * @return list<Scenario>
      */
-    private static function teamIScenarios(): array
+    private static function teamDScenarios(): array
     {
         $scenarios = [
             'Net ontvangen' => [
@@ -633,7 +642,7 @@ class TermEngineV2PetitionSeeder extends Seeder
             ],
         ];
 
-        return self::toScenarios($scenarios, 'team-i', 'Informatieverzoek', PetitionVariant::WOO_VERZOEK, 'Woo');
+        return self::toScenarios($scenarios, 'team-d-woo', 'Informatieverzoek', PetitionVariant::WOO_VERZOEK, 'Woo');
     }
 
     /**
@@ -773,6 +782,81 @@ class TermEngineV2PetitionSeeder extends Seeder
     }
 
     /**
+     * @return list<Scenario>
+     */
+    private static function herzieningBobScenarios(): array
+    {
+        $receipt = static fn(int $daysAgo, int $weeks = 6): array => self::event(
+            PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+            $daysAgo,
+            $weeks * 7,
+            reasoning: RevisedDecisionReason::COURT_RULING->value,
+        );
+
+        $scenarios = [
+            'Net ontvangen' => [
+                $receipt(2),
+            ],
+            'Lopend, ruim binnen de beslistermijn' => [
+                $receipt(20),
+            ],
+            'Beslistermijn van 8 weken loopt' => [
+                $receipt(30, 8),
+            ],
+            'Beslistermijn verstreken, nog geen BNT' => [
+                $receipt(80),
+            ],
+            'BNT ontvangen, behandeltermijn loopt' => [
+                $receipt(80),
+                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+            ],
+            'BNT zonder dwangsom, termijn verstreken' => [
+                $receipt(120),
+                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
+                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14),
+            ],
+            'BNT met dwangsom, dwangsom loopt' => [
+                $receipt(120),
+                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
+                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14, penalties: [['amount' => 25, 'duration' => 60]]),
+            ],
+            'Tweede BNT ingevoerd tijdens lopende dwangsom' => [
+                $receipt(160),
+                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 100),
+                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 90, 14, penalties: [['amount' => 25, 'duration' => 60]]),
+                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 30),
+                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 20, 14, penalties: [['amount' => 50, 'duration' => 30]]),
+            ],
+            'Afgerond met herziene beslissing op bezwaar' => [
+                $receipt(100),
+                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::REVISED_OBJECTION_DECISION),
+            ],
+            'Ingetrokken' => [
+                $receipt(60),
+                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+            ],
+            'Doorgezonden' => [
+                $receipt(60),
+                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::FORWARDED),
+            ],
+            'Hoorzitting gehouden' => [
+                $receipt(30),
+                self::event(PetitionEventType::HEARING_DATE, 15, hearingForm: HearingForm::TELEPHONE),
+            ],
+            'Lopende aanhouding' => [
+                $receipt(30),
+                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT, 10, reasoning: 'Wachten op uitspraak in een gerelateerde zaak.'),
+            ],
+            'IGS ontvangen na beslistermijn' => [
+                $receipt(90),
+                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 10, 14, penalties: self::noticeOfDefaultPenalties(3)),
+            ],
+        ];
+
+        return self::toScenarios($scenarios, 'team-c', 'Herziening BOB', PetitionVariant::HERZIENING_BOB, 'Herziening BOB');
+    }
+
+    /**
      * The initial events of an objection: the primary decision and the receipt of the objection.
      *
      * @return list<EventData>
@@ -813,7 +897,7 @@ class TermEngineV2PetitionSeeder extends Seeder
      *
      * @return array<string, list<EventData>>
      */
-    private static function withClosedVariants(array $scenarios): array
+    private static function withClosedVariants(array $scenarios, PetitionVariant $variant): array
     {
         $result = $scenarios;
 
@@ -825,7 +909,7 @@ class TermEngineV2PetitionSeeder extends Seeder
             $latest = min(array_map(static fn (array $event): int => $event['days_ago'], $events));
             $result[$name . ', daarna afgerond met besluit'] = [
                 ...$events,
-                self::event(PetitionEventType::FINAL_RESULT, max(0, $latest - 2), resultType: ResultType::FINAL_DECISION),
+                self::event(PetitionEventType::FINAL_RESULT, max(0, $latest - 2), resultType: ResultType::getForPetitionType($variant)[0]),
             ];
         }
 
@@ -841,7 +925,7 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $result = [];
 
-        foreach (self::withClosedVariants($scenarios) as $name => $events) {
+        foreach (self::withClosedVariants($scenarios, $variant) as $name => $events) {
             $result[] = [
                 'team' => $team,
                 'type' => $type,
@@ -938,6 +1022,7 @@ class TermEngineV2PetitionSeeder extends Seeder
             'description' => $scenario['description'],
             'date_of_entry' => $this->dateOfEvent($scenario, $eventDates, self::RECEIPT_EVENT_TYPES),
             'date_appealed_decision' => $this->dateOfEvent($scenario, $eventDates, [PetitionEventType::PRIMARY_DECISION]),
+            ...$this->decisionPeriodAttributes($scenario),
         ]);
 
         $this->addFollowUpEvents($petition, $scenario, $eventDates, $user);
@@ -945,6 +1030,27 @@ class TermEngineV2PetitionSeeder extends Seeder
         if ($scenario['closed'] ?? false) {
             $this->closePetition($petition, $this->statusFor($petitionType, StatusGroup::CLOSED));
         }
+    }
+
+    /**
+     * The decision period of a revised decision is entered in weeks when the petition is created.
+     *
+     * @param Scenario $scenario
+     *
+     * @return array<string, int|string>
+     */
+    private function decisionPeriodAttributes(array $scenario): array
+    {
+        foreach ($scenario['events'] as $event) {
+            if ($event['type'] === PetitionEventType::RECEIPT_OF_REVISED_DECISION) {
+                return [
+                    'decision_period_weeks' => intdiv($event['duration'] ?? 0, 7),
+                    'revised_decision_reason' => $event['reasoning'] ?? RevisedDecisionReason::COURT_RULING->value,
+                ];
+            }
+        }
+
+        return [];
     }
 
     /**

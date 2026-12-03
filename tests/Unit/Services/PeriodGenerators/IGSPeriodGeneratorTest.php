@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Services\PeriodGenerators;
 
+use App\Enums\AdjournmentEndReason;
 use App\Enums\PetitionEventType;
 use App\Enums\TermType;
+use App\Enums\UnspecifiedAdjournmentMode;
+use App\Services\DerivedState;
 use App\Services\PeriodGenerators\IGSPeriodGenerator;
 use App\ValueObjects\CalendarDate;
 use App\ValueObjects\EventCalendar;
@@ -333,6 +336,129 @@ class IGSPeriodGeneratorTest extends TestCase
         $this->assertSame(self::dateRange('2025-01-02', '2025-01-06'), $this->budgetDates($calendar, TermType::DECISION_PERIOD));
     }
 
+    /**
+     * The notice of default is received on 2025-01-01.
+     *
+     * @return array<string, array{int, list<PetitionEventData>, bool}>
+     */
+    public static function appealDecisionProvider(): array
+    {
+        return [
+            'an "ontvangst BNT" before it' => [14, [self::receiptAppealNotTimely('2024-12-20')], true],
+            'an "ontvangst BNT" within its term' => [14, [self::receiptAppealNotTimely('2025-01-08')], true],
+            'an "uitspraak BNT" the day before it' => [14, [self::appealDecisionNotTimely('2024-12-31')], true],
+            'an "uitspraak BNT" on the same day' => [14, [self::appealDecisionNotTimely('2025-01-01')], false],
+            'an "uitspraak BNT" within its term' => [14, [self::appealDecisionNotTimely('2025-01-08')], false],
+            'an "uitspraak BNT" on its last day' => [14, [self::appealDecisionNotTimely('2025-01-15')], false],
+            'an "uitspraak BNT" the day after its last day' => [14, [self::appealDecisionNotTimely('2025-01-16')], true],
+            'an "uitspraak BNT" on a last day moved past the weekend' => [3, [self::appealDecisionNotTimely('2025-01-06')], false],
+            'an "uitspraak BNT" the day after a moved last day' => [3, [self::appealDecisionNotTimely('2025-01-07')], true],
+        ];
+    }
+
+    /**
+     * @param list<PetitionEventData> $appealEvents
+     */
+    #[Test]
+    #[DataProvider('appealDecisionProvider')]
+    public function testAppealDecisionWithinTheTermVoidsIt(int $term, array $appealEvents, bool $hasTerm): void
+    {
+        $calendar = new EventCalendar();
+
+        new IGSPeriodGenerator()->generate(collect([
+            self::noticeOfDefault('2025-01-01', $term, [new PenaltyData(amount: 100, duration: 2)]),
+            ...$appealEvents,
+        ]), $calendar);
+
+        $this->assertSame($hasTerm, $this->budgetDates($calendar, TermType::NOTICE_OF_DEFAULT) !== []);
+        $this->assertSame($hasTerm, $this->datesWhere(
+            $calendar,
+            static fn(EventCalendarDay $day): bool => $day->penaltySourceTerm === TermType::NOTICE_OF_DEFAULT->value,
+        ) !== []);
+    }
+
+    /**
+     * The original decision term ends on 2026-04-30. Ending the adjournment on 2026-04-21 by an event starts a new
+     * term of 14 days up to Monday 2026-05-04; by a withdrawal one of 28 days up to Monday 2026-05-18.
+     *
+     * @return array<string, array{?AdjournmentEndReason, string, list<string>}>
+     */
+    public static function continuingAdjournmentProvider(): array
+    {
+        return [
+            'received on the day the adjournment ends' => [AdjournmentEndReason::Event, '2026-04-21', []],
+            'received after the original deadline, within the new term' => [AdjournmentEndReason::Event, '2026-05-01', []],
+            'received on the last day of the new term' => [AdjournmentEndReason::Event, '2026-05-04', []],
+            'received the day after the new term' => [AdjournmentEndReason::Event, '2026-05-05', ['2026-05-06']],
+            'received on the last day of the withdrawal term' => [AdjournmentEndReason::Withdrawal, '2026-05-18', []],
+            'received the day after the withdrawal term' => [AdjournmentEndReason::Withdrawal, '2026-05-19', ['2026-05-20']],
+            'received while the adjournment is still open' => [null, '2026-05-05', ['2026-05-06']],
+        ];
+    }
+
+    /**
+     * @param list<string> $expectedTermStarts
+     */
+    #[Test]
+    #[DataProvider('continuingAdjournmentProvider')]
+    public function testOnlyStartsAfterTheDecisionTermThatFollowsAContinuingAdjournment(
+        ?AdjournmentEndReason $endReason,
+        string $date,
+        array $expectedTermStarts,
+    ): void {
+        $this->travelTo(CarbonImmutable::parse('2026-06-01'));
+
+        $events = collect([
+            self::receiptOfObjection('2026-04-01', 29),
+            self::adjournment('2026-04-01', 14, 28),
+        ]);
+        if ($endReason instanceof AdjournmentEndReason) {
+            $events->push(self::adjournmentEnd('2026-04-21', $endReason));
+        }
+        $events->push(self::receiptAppealNotTimely('2026-04-22'), self::noticeOfDefault($date, 14));
+
+        $calendar = new DerivedState()
+            ->withUnspecifiedAdjournmentMode(UnspecifiedAdjournmentMode::CONTINUES_TERMS)
+            ->addEvents($events)
+            ->buildCalendar()
+            ->getCalendar();
+
+        $this->assertSame($expectedTermStarts, $this->firstDayOfBudgetDates($calendar, TermType::NOTICE_OF_DEFAULT));
+    }
+
+    /**
+     * @return array<string, array{int, bool}>
+     */
+    public static function freezingAdjournmentProvider(): array
+    {
+        return [
+            'received on the decision deadline' => [0, false],
+            'received the day after the decision deadline' => [1, true],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('freezingAdjournmentProvider')]
+    public function testOnlyStartsAfterTheDecisionTermThatAFreezingAdjournmentMoved(int $daysAfterDeadline, bool $hasTerm): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-06-01'));
+
+        $events = collect([
+            self::receiptOfObjection('2026-04-01', 29),
+            self::adjournment('2026-04-10', null, null),
+            self::adjournmentEnd('2026-04-21', AdjournmentEndReason::Event),
+        ]);
+        $decisionDeadline = new DerivedState()->addEvents($events)->buildCalendar()->deadlineDateForTerm(TermType::DECISION_PERIOD);
+        $this->assertTrue($decisionDeadline->greaterThan(CalendarDate::create('2026-04-30')));
+
+        $calendar = new DerivedState()
+            ->addEvents($events->push(self::noticeOfDefault($decisionDeadline->addDays($daysAfterDeadline)->toDateString(), 14)))
+            ->buildCalendar()
+            ->getCalendar();
+
+        $this->assertSame($hasTerm, $this->budgetDates($calendar, TermType::NOTICE_OF_DEFAULT) !== []);
+    }
+
     #[Test]
     public function testPenaltyDataRejectsZeroDuration(): void
     {
@@ -362,6 +488,56 @@ class IGSPeriodGeneratorTest extends TestCase
             type: PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN,
             date: CalendarDate::create($date),
             createdAt: CarbonImmutable::parse($date),
+        );
+    }
+
+    private static function receiptOfObjection(string $date, int $duration): PetitionEventData
+    {
+        return new PetitionEventData(
+            type: PetitionEventType::RECEIPT_OF_OBJECTION,
+            date: CalendarDate::create($date),
+            createdAt: CarbonImmutable::parse($date),
+            duration: $duration,
+        );
+    }
+
+    private static function adjournment(string $date, ?int $duration, ?int $withdrawalDuration): PetitionEventData
+    {
+        return new PetitionEventData(
+            type: PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+            date: CalendarDate::create($date),
+            createdAt: CarbonImmutable::parse($date),
+            duration: $duration,
+            withdrawalDuration: $withdrawalDuration,
+        );
+    }
+
+    private static function adjournmentEnd(string $date, AdjournmentEndReason $reason): PetitionEventData
+    {
+        return new PetitionEventData(
+            type: PetitionEventType::UNSPECIFIED_ADJOURNMENT_END,
+            date: CalendarDate::create($date),
+            createdAt: CarbonImmutable::parse($date),
+            reasoning: $reason->value,
+        );
+    }
+
+    private static function receiptAppealNotTimely(string $date): PetitionEventData
+    {
+        return new PetitionEventData(
+            type: PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+            date: CalendarDate::create($date),
+            createdAt: CarbonImmutable::parse($date),
+        );
+    }
+
+    private static function appealDecisionNotTimely(string $date): PetitionEventData
+    {
+        return new PetitionEventData(
+            type: PetitionEventType::APPEAL_DECISION_NOT_TIMELY,
+            date: CalendarDate::create($date),
+            createdAt: CarbonImmutable::parse($date),
+            duration: 14,
         );
     }
 

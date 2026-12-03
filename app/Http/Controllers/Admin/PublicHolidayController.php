@@ -30,7 +30,10 @@ final readonly class PublicHolidayController
 
     public function index(): View
     {
-        $publicHolidays = PublicHoliday::query()->cursorPaginate($this->paginationItemsPerPage);
+        $publicHolidays = PublicHoliday::query()
+            ->orderByDesc('date')
+            ->orderByDesc('id')
+            ->cursorPaginate($this->paginationItemsPerPage);
 
         return $this->view->make('public-holiday.index', ['publicHolidays' => $publicHolidays]);
     }

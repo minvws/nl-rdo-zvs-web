@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Enums\NotificationRuleRecipient;
 use App\Enums\RouteName;
 use App\Mail\Notification\NotificationRuleMailable;
 use App\Models\NotificationRule;
@@ -27,6 +28,7 @@ class NotificationRuleTriggered extends Notification implements ShouldQueue
     public function __construct(
         private readonly NotificationRule $notificationRule,
         private readonly Petition $petition,
+        private readonly NotificationRuleRecipient $recipient,
         private readonly CalendarDate $anchorDate,
         private readonly CalendarDate $triggerDate,
     ) {
@@ -62,6 +64,7 @@ class NotificationRuleTriggered extends Notification implements ShouldQueue
     public function toMail(User $notifiable): NotificationRuleMailable
     {
         return new NotificationRuleMailable(
+            greeting: $this->recipient->greeting(),
             petitionNumber: $this->petition->number,
             regarding: $this->regarding(),
             action: $this->action(),

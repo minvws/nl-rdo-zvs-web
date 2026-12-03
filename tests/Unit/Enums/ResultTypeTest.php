@@ -189,6 +189,18 @@ class ResultTypeTest extends TestCase
     }
 
     #[Test]
+    public function testGetGroupedForPetitionTypeHerzieningBob(): void
+    {
+        $grouped = ResultType::getGroupedForPetitionType(PetitionVariant::HERZIENING_BOB);
+
+        $this->assertContains(ResultType::REVISED_OBJECTION_DECISION, $grouped['with']);
+        $this->assertCount(1, $grouped['with']);
+        $this->assertContains(ResultType::WITHDRAWN, $grouped['without']);
+        $this->assertContains(ResultType::FORWARDED, $grouped['without']);
+        $this->assertCount(2, $grouped['without']);
+    }
+
+    #[Test]
     public function testGetGroupedForPetitionTypeDefault(): void
     {
         $grouped = ResultType::getGroupedForPetitionType(PetitionVariant::BEROEP);

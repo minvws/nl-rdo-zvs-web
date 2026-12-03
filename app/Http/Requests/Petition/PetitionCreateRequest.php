@@ -6,6 +6,7 @@ namespace App\Http\Requests\Petition;
 
 use App\Enums\Authorization\Permission;
 use App\Enums\OptionalFormFieldSetting;
+use App\Enums\RevisedDecisionReason;
 use App\Http\Requests\FormRequest;
 use App\Models\Department;
 use App\Models\Petition;
@@ -44,6 +45,16 @@ class PetitionCreateRequest extends FormRequest
             'date_appealed_decision' => [
                 $this->getFieldSetting('date_appealed_decision'),
                 new CalendarDateRule(),
+            ],
+            'decision_period_weeks' => [
+                $this->getFieldSetting('decision_period_weeks'),
+                'integer',
+                'min:1',
+                'max:52',
+            ],
+            'revised_decision_reason' => [
+                $this->getFieldSetting('revised_decision_reason'),
+                Rule::enum(RevisedDecisionReason::class),
             ],
             'description' => [
                 $this->getFieldSetting('description'),

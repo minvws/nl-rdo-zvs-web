@@ -158,6 +158,23 @@ class TimelineItemTest extends FeatureTestCase
         ]);
     }
 
+    public function testRenderMigratedTermCreatedWithoutUser(): void
+    {
+        $petition = Petition::factory()->create();
+        $timelineItem = TimelineItemModel::factory()
+            ->create([
+                'timelineable_id' => $petition->id,
+                'timelineable_type' => 'petition',
+                'type' => TimelineType::TERM_CREATED,
+                'user_id' => null,
+                'data' => ['term_type' => TermType::SUSPENSION, 'migrated' => true],
+            ])
+            ->refresh();
+
+        $this->component(TimelineItem::class, ['timelineItem' => $timelineItem])
+            ->assertSee(__('timeline.data_migration'));
+    }
+
     public function testRenderTermUpdated(): void
     {
         $this->assertView(TimelineType::TERM_UPDATED, [

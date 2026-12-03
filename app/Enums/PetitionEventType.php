@@ -42,6 +42,7 @@ enum PetitionEventType: string
     case COURT_SESSION = 'court_session';
     case STATEMENT_OF_DEFENCE = 'statement_of_defence';
     case RECEIPT_OF_CIVIL_PROCEEDING = 'receipt_of_civil_proceeding';
+    case RECEIPT_OF_REVISED_DECISION = 'receipt_of_revised_decision';
 
     /**
      * @codeCoverageIgnore pure config mapping, no business logic to test
@@ -68,6 +69,7 @@ enum PetitionEventType: string
         return match ($this) {
             self::PRIMARY_DECISION,
             self::RECEIPT_OF_OBJECTION,
+            self::RECEIPT_OF_REVISED_DECISION,
             self::RECEIPT_OF_COMPLAINT,
             self::LETTER_OF_SUSPENSION_SENT,
             self::ADJOURNMENT,
@@ -142,6 +144,7 @@ enum PetitionEventType: string
     {
         return match ($this) {
             self::UNSPECIFIED_ADJOURNMENT_END => AdjournmentEndReason::class,
+            self::RECEIPT_OF_REVISED_DECISION => RevisedDecisionReason::class,
             default => null,
         };
     }
@@ -167,8 +170,12 @@ enum PetitionEventType: string
         return match ($this) {
             self::PRIMARY_DECISION,
             self::RECEIPT_OF_OBJECTION,
-            self::COMMITTEE_HEARING_DETERMINED,
-            self::HEARING_DATE => $petitionType === PetitionVariant::BEZWAAR,
+            self::COMMITTEE_HEARING_DETERMINED => $petitionType === PetitionVariant::BEZWAAR,
+
+            self::HEARING_DATE => match ($petitionType) {
+                PetitionVariant::BEZWAAR, PetitionVariant::HERZIENING_BOB => true,
+                default => false,
+            },
 
             self::PETITION_RECEIVED,
             self::PUBLICATION_DATE,
@@ -179,18 +186,31 @@ enum PetitionEventType: string
             self::ANSWER_RECEIVED => $petitionType === PetitionVariant::WOO_VERZOEK,
 
             self::NOTICE_OF_DEFAULT_WITHDRAWN => match ($petitionType) {
-                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK => true,
+                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK, PetitionVariant::HERZIENING_BOB => true,
                 default => false,
             },
 
-            self::LETTER_OF_SUSPENSION_SENT,
-            self::SUSPENSION_END,
-            self::NOTICE_OF_DEFAULT_RECEIVED,
             self::APPEAL_DECISION_NOT_TIMELY,
-            self::RECEIPT_APPEAL_NOT_TIMELY,
+            self::RECEIPT_APPEAL_NOT_TIMELY => match ($petitionType) {
+                PetitionVariant::KLACHT, PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE => false,
+                default => true,
+            },
+
+            self::NOTICE_OF_DEFAULT_RECEIVED,
             self::UNSPECIFIED_ADJOURNMENT,
             self::UNSPECIFIED_ADJOURNMENT_END => match ($petitionType) {
-                PetitionVariant::KLACHT, PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE => false,
+                PetitionVariant::KLACHT,
+                PetitionVariant::VERZET,
+                PetitionVariant::CIVIELE_PROCEDURE => false,
+                default => true,
+            },
+
+            self::LETTER_OF_SUSPENSION_SENT,
+            self::SUSPENSION_END => match ($petitionType) {
+                PetitionVariant::KLACHT,
+                PetitionVariant::VERZET,
+                PetitionVariant::CIVIELE_PROCEDURE,
+                PetitionVariant::HERZIENING_BOB => false,
                 default => true,
             },
 
@@ -206,11 +226,13 @@ enum PetitionEventType: string
 
             self::RECEIPT_OF_CIVIL_PROCEEDING => $petitionType === PetitionVariant::CIVIELE_PROCEDURE,
 
+            self::RECEIPT_OF_REVISED_DECISION => $petitionType === PetitionVariant::HERZIENING_BOB,
+
             self::FINAL_RESULT => true,
 
             self::MEETING_SCHEDULED,
             self::ADJOURNMENT => match ($petitionType) {
-                PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE => false,
+                PetitionVariant::VERZET, PetitionVariant::CIVIELE_PROCEDURE, PetitionVariant::HERZIENING_BOB => false,
                 default => true,
             },
         };
@@ -247,13 +269,17 @@ enum PetitionEventType: string
                 PetitionVariant::KLACHT => [self::RECEIPT_OF_COMPLAINT],
                 PetitionVariant::VERZET => [self::RECEIPT_OF_OPPOSITION],
                 PetitionVariant::CIVIELE_PROCEDURE => [self::RECEIPT_OF_CIVIL_PROCEEDING],
+                PetitionVariant::HERZIENING_BOB => [self::RECEIPT_OF_REVISED_DECISION],
                 default => [],
             },
 
-            self::RECEIPT_APPEAL_NOT_TIMELY => [
-                self::RECEIPT_OF_OBJECTION,
-                self::PETITION_RECEIVED,
-            ],
+            self::RECEIPT_APPEAL_NOT_TIMELY => match ($petitionType) {
+                PetitionVariant::HERZIENING_BOB => [self::RECEIPT_OF_REVISED_DECISION],
+                default => [
+                    self::RECEIPT_OF_OBJECTION,
+                    self::PETITION_RECEIVED,
+                ],
+            },
 
             self::SUSPENSION_END => [self::LETTER_OF_SUSPENSION_SENT],
 
@@ -261,6 +287,7 @@ enum PetitionEventType: string
 
             self::HEARING_DATE => match ($petitionType) {
                 PetitionVariant::BEZWAAR => [self::RECEIPT_OF_OBJECTION],
+                PetitionVariant::HERZIENING_BOB => [self::RECEIPT_OF_REVISED_DECISION],
                 default => [],
             },
             self::NOTICE_OF_DEFAULT_WITHDRAWN => [self::NOTICE_OF_DEFAULT_RECEIVED],
@@ -325,10 +352,10 @@ enum PetitionEventType: string
                 ],
                 default => [],
             },
+            // An "ontvangst BNT" does not block an "IGS", but an "uitspraak BNT" does.
             self::NOTICE_OF_DEFAULT_RECEIVED => match ($petitionType) {
-                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK => [
+                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK, PetitionVariant::HERZIENING_BOB => [
                     self::APPEAL_DECISION_NOT_TIMELY,
-                    self::RECEIPT_APPEAL_NOT_TIMELY,
                     self::FINAL_RESULT,
                 ],
                 default => [],
@@ -371,7 +398,7 @@ enum PetitionEventType: string
                 self::FINAL_RESULT,
             ],
             self::UNSPECIFIED_ADJOURNMENT => match ($petitionType) {
-                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK => [
+                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK, PetitionVariant::HERZIENING_BOB => [
                     self::NOTICE_OF_DEFAULT_RECEIVED,
                     self::APPEAL_DECISION_NOT_TIMELY,
                     self::FINAL_RESULT,
@@ -379,7 +406,7 @@ enum PetitionEventType: string
                 default => [],
             },
             self::UNSPECIFIED_ADJOURNMENT_END => match ($petitionType) {
-                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK => [
+                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK, PetitionVariant::HERZIENING_BOB => [
                     self::NOTICE_OF_DEFAULT_RECEIVED,
                     self::APPEAL_DECISION_NOT_TIMELY,
                     self::FINAL_RESULT,
@@ -387,7 +414,7 @@ enum PetitionEventType: string
                 default => [],
             },
             self::HEARING_DATE => match ($petitionType) {
-                PetitionVariant::BEZWAAR => [
+                PetitionVariant::BEZWAAR, PetitionVariant::HERZIENING_BOB => [
                     self::FINAL_RESULT,
                 ],
                 PetitionVariant::WOO_VERZOEK => [
@@ -411,7 +438,7 @@ enum PetitionEventType: string
                 default => [],
             },
             self::NOTICE_OF_DEFAULT_WITHDRAWN => match ($petitionType) {
-                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK => [
+                PetitionVariant::BEZWAAR, PetitionVariant::WOO_VERZOEK, PetitionVariant::HERZIENING_BOB => [
                     self::APPEAL_DECISION_NOT_TIMELY,
                     self::FINAL_RESULT,
                 ],
@@ -420,6 +447,12 @@ enum PetitionEventType: string
             self::APPEAL_DECISION_NOT_TIMELY => [
                 self::FINAL_RESULT,
             ],
+            self::RECEIPT_APPEAL_NOT_TIMELY => match ($petitionType) {
+                PetitionVariant::HERZIENING_BOB => [
+                    self::FINAL_RESULT,
+                ],
+                default => [],
+            },
             self::FINAL_RESULT => match ($petitionType) {
                 PetitionVariant::BEZWAAR => [
                     self::PETITION_RECEIVED,

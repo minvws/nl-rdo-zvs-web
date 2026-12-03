@@ -10,6 +10,7 @@ use App\Enums\PetitionVariant;
 use App\Enums\ResultType;
 use App\Services\PetitionEventAvailabilityService;
 use App\ValueObjects\CalendarDate;
+use App\ValueObjects\PenaltyData;
 use App\ValueObjects\PetitionEventData;
 use App\ValueObjects\WizardEventCollection;
 use Carbon\CarbonImmutable;
@@ -65,7 +66,7 @@ class PetitionEventAvailabilityServiceTest extends TestCase
         );
         $availableTypes = $this->service->getAvailableEventTypes(PetitionVariant::WOO_VERZOEK, $events);
         $this->assertNotContains(PetitionEventType::OPINION_OUTSIDE_TERM, $availableTypes);
-        $this->assertContains(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, $availableTypes);
+        $this->assertNotContains(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, $availableTypes);
         $this->assertContains(PetitionEventType::SENT_PARTIAL_DECISION, $availableTypes);
     }
 
@@ -636,6 +637,93 @@ class PetitionEventAvailabilityServiceTest extends TestCase
             [PetitionEventType::FINAL_RESULT, PetitionEventType::COURT_SESSION, PetitionEventType::STATEMENT_OF_DEFENCE],
             $this->service->getAvailableEventTypes(PetitionVariant::CIVIELE_PROCEDURE, $currentEvents),
         );
+    }
+
+    public function testHerzieningBobOffersTheEventsOfTheDecisionPeriodWhileItRuns(): void
+    {
+        $currentEvents = WizardEventCollection::make()->add(new PetitionEventData(
+            type: PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+            date: CalendarDate::today(),
+            createdAt: CarbonImmutable::now(),
+            duration: 42,
+        ));
+
+        $this->assertSame(
+            [
+                PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                PetitionEventType::HEARING_DATE,
+                PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED,
+                PetitionEventType::FINAL_RESULT,
+            ],
+            $this->service->getAvailableEventTypes(PetitionVariant::HERZIENING_BOB, $currentEvents),
+        );
+    }
+
+    public function testHerzieningBobOffersTheBntButNoAdjournmentAfterTheDecisionPeriodHasExpired(): void
+    {
+        $currentEvents = WizardEventCollection::make()->add(new PetitionEventData(
+            type: PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+            date: CalendarDate::create('2020-01-01'),
+            createdAt: CarbonImmutable::now(),
+            duration: 42,
+        ));
+
+        $this->assertSame(
+            [
+                PetitionEventType::HEARING_DATE,
+                PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED,
+                PetitionEventType::FINAL_RESULT,
+                PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+            ],
+            $this->service->getAvailableEventTypes(PetitionVariant::HERZIENING_BOB, $currentEvents),
+        );
+    }
+
+    public function testHerzieningBobOffersASecondBntWhileThePenaltyPeriodOfTheFirstOneRuns(): void
+    {
+        $currentEvents = WizardEventCollection::make()
+            ->add(new PetitionEventData(
+                type: PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+                date: CalendarDate::create('2020-01-01'),
+                createdAt: CarbonImmutable::now(),
+                duration: 42,
+            ))
+            ->add(new PetitionEventData(
+                type: PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+                date: CalendarDate::create('2020-03-01'),
+                createdAt: CarbonImmutable::now(),
+            ))
+            ->add(new PetitionEventData(
+                type: PetitionEventType::APPEAL_DECISION_NOT_TIMELY,
+                date: CalendarDate::create('2020-03-02'),
+                createdAt: CarbonImmutable::now(),
+                duration: 14,
+                penalties: [new PenaltyData(amount: 25, duration: 36_500)],
+            ));
+
+        $this->assertSame(
+            [PetitionEventType::HEARING_DATE, PetitionEventType::FINAL_RESULT, PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY],
+            $this->service->getAvailableEventTypes(PetitionVariant::HERZIENING_BOB, $currentEvents),
+        );
+    }
+
+    public function testHerzieningBobOffersNothingAfterTheFinalResult(): void
+    {
+        $currentEvents = WizardEventCollection::make()
+            ->add(new PetitionEventData(
+                type: PetitionEventType::RECEIPT_OF_REVISED_DECISION,
+                date: CalendarDate::create('2020-01-01'),
+                createdAt: CarbonImmutable::now(),
+                duration: 42,
+            ))
+            ->add(new PetitionEventData(
+                type: PetitionEventType::FINAL_RESULT,
+                date: CalendarDate::create('2020-03-01'),
+                createdAt: CarbonImmutable::now(),
+                resultType: ResultType::REVISED_OBJECTION_DECISION,
+            ));
+
+        $this->assertSame([], $this->service->getAvailableEventTypes(PetitionVariant::HERZIENING_BOB, $currentEvents));
     }
 
     public function testCivieleProcedureOffersNothingAfterTheFinalResult(): void
@@ -1376,6 +1464,78 @@ class PetitionEventAvailabilityServiceTest extends TestCase
         $this->assertContains(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, $availableTypes);
     }
 
+    /**
+     * @return array<string, array{PetitionVariant, list<array{PetitionEventType, string, ?int}>}>
+     */
+    public static function noticeOfDefaultAfterReceiptAppealNotTimelyProvider(): array
+    {
+        return [
+            'bezwaar' => [
+                PetitionVariant::BEZWAAR,
+                [
+                    [PetitionEventType::PRIMARY_DECISION, '2025-01-01', 30],
+                    [PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-15', 45],
+                    [PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, '2025-04-01', null],
+                ],
+            ],
+            'woo-verzoek' => [
+                PetitionVariant::WOO_VERZOEK,
+                [
+                    [PetitionEventType::PETITION_RECEIVED, '2025-01-01', 28],
+                    [PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, '2025-04-01', null],
+                ],
+            ],
+            'after an ended unspecified adjournment' => [
+                PetitionVariant::BEZWAAR,
+                [
+                    [PetitionEventType::PRIMARY_DECISION, '2025-01-01', 30],
+                    [PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-15', 45],
+                    [PetitionEventType::UNSPECIFIED_ADJOURNMENT, '2025-02-01', 42],
+                    [PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, '2025-03-01', null],
+                    [PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, '2025-04-01', null],
+                ],
+            ],
+            'during an open unspecified adjournment' => [
+                PetitionVariant::BEZWAAR,
+                [
+                    [PetitionEventType::PRIMARY_DECISION, '2025-01-01', 30],
+                    [PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-15', 45],
+                    [PetitionEventType::UNSPECIFIED_ADJOURNMENT, '2025-02-01', 42],
+                    [PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, '2025-04-01', null],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * @param list<array{PetitionEventType, string, ?int}> $events
+     */
+    #[DataProvider('noticeOfDefaultAfterReceiptAppealNotTimelyProvider')]
+    public function testNoticeOfDefaultReceivedAvailableAfterReceiptAppealNotTimely(PetitionVariant $variant, array $events): void
+    {
+        $currentEvents = WizardEventCollection::make();
+        foreach ($events as [$type, $date, $duration]) {
+            $currentEvents = $currentEvents->add($this->createEvent($type, $date, $duration));
+        }
+
+        $availableTypes = $this->service->getAvailableEventTypes($variant, $currentEvents);
+
+        $this->assertContains(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, $availableTypes);
+    }
+
+    public function testNoticeOfDefaultReceivedNotAvailableAfterAppealDecisionNotTimely(): void
+    {
+        $events = WizardEventCollection::make()
+            ->add($this->createEvent(PetitionEventType::PRIMARY_DECISION, '2025-01-01', 30))
+            ->add($this->createEvent(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-15', 45))
+            ->add($this->createEvent(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, '2025-04-01'))
+            ->add($this->createEvent(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, '2025-05-01', 42));
+
+        $availableTypes = $this->service->getAvailableEventTypes(PetitionVariant::BEZWAAR, $events);
+
+        $this->assertNotContains(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, $availableTypes);
+    }
+
     public function testUnspecifiedAdjournmentNotVisibleWhileSuspensionIsOpenForBezwaar(): void
     {
         $events = WizardEventCollection::make()
@@ -1692,6 +1852,10 @@ class PetitionEventAvailabilityServiceTest extends TestCase
                 PetitionVariant::VERZET,
                 [PetitionEventType::RECEIPT_OF_OPPOSITION],
             ],
+            'herziening bob starts with the date of the judgment' => [
+                PetitionVariant::HERZIENING_BOB,
+                [PetitionEventType::RECEIPT_OF_REVISED_DECISION],
+            ],
             'civiele procedure starts with its receipt' => [
                 PetitionVariant::CIVIELE_PROCEDURE,
                 [PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING],
@@ -1712,7 +1876,7 @@ class PetitionEventAvailabilityServiceTest extends TestCase
         $this->assertSame($expected, $this->service->getAvailableEventTypes($variant, WizardEventCollection::make()));
     }
 
-    public function testReceiptAppealNotTimelyStaysAvailableAfterTheFinalResult(): void
+    public function testReceiptAppealNotTimelyIsNotAvailableAfterTheFinalResult(): void
     {
         $events = WizardEventCollection::make()
             ->add(new PetitionEventData(
@@ -1734,8 +1898,8 @@ class PetitionEventAvailabilityServiceTest extends TestCase
                 resultType: ResultType::REJECTED,
             ));
 
-        $this->assertSame(
-            [PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY],
+        $this->assertNotContains(
+            PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
             $this->service->getAvailableEventTypes(PetitionVariant::BEZWAAR, $events),
         );
     }
@@ -1754,6 +1918,6 @@ class PetitionEventAvailabilityServiceTest extends TestCase
         $availableTypes = $this->service->getAvailableEventTypes(PetitionVariant::WOO_VERZOEK, $events);
 
         $this->assertNotContains(PetitionEventType::OPINION_OUTSIDE_TERM, $availableTypes);
-        $this->assertContains(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, $availableTypes);
+        $this->assertNotContains(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, $availableTypes);
     }
 }

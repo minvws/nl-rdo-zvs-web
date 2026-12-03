@@ -9,6 +9,8 @@ use App\Models\Department;
 use App\Models\Petition;
 use App\Models\PetitionStatus;
 use App\Models\PetitionStatusHistory;
+use App\Models\User;
+use Database\Seeders\AssigneeSeeder;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\File;
 use PHPUnit\Framework\Attributes\Test;
@@ -17,6 +19,7 @@ use Tests\Feature\FeatureTestCase;
 use function array_column;
 use function collect;
 use function database_path;
+use function json_encode;
 
 use const JSON_THROW_ON_ERROR;
 
@@ -85,5 +88,49 @@ class DatabaseSeederTest extends FeatureTestCase
                     $history->petitionStatus->petition_type_id->equals($history->petition->petition_type_id),
                 );
             });
+    }
+
+    #[Test]
+    public function testSeedsActiveAndInactiveAssigneesWithWriteAccessPerDepartment(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        Department::query()->each(function (Department $department): void {
+            $assignees = User::query()
+                ->where('email', 'like', $department->slug . '-behandelaar-%')
+                ->getUsersWithWriteAccessOnDepartment($department)
+                ->get();
+
+            $this->assertCount(AssigneeSeeder::ACTIVE_PER_DEPARTMENT, $assignees->where('active', true));
+            $this->assertCount(AssigneeSeeder::INACTIVE_PER_DEPARTMENT, $assignees->where('active', false));
+        });
+    }
+
+    #[Test]
+    public function testAssignsSeededPetitionsToEveryCombinationOfActiveAndInactiveAssignees(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+
+        $petitions = Petition::query()->with(['firstAssignee.user', 'secondAssignee.user'])->get();
+        $combinations = $petitions
+            ->map(static fn (Petition $petition): array => [
+                $petition->firstAssignee?->user->active,
+                $petition->secondAssignee?->user->active,
+            ])
+            ->unique(static fn (array $combination): string => json_encode($combination, JSON_THROW_ON_ERROR))
+            ->values()
+            ->all();
+
+        $this->assertEqualsCanonicalizing(AssigneeSeeder::ASSIGNMENT_CYCLE, $combinations);
+
+        foreach ($petitions as $petition) {
+            foreach ([$petition->firstAssignee, $petition->secondAssignee] as $assignment) {
+                if ($assignment === null) {
+                    continue;
+                }
+
+                $this->assertTrue($assignment->user->departments->contains($petition->department_id));
+            }
+        }
     }
 }

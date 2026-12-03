@@ -29,6 +29,20 @@ class PublicHolidayControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function testIndexSortsNewestDateFirst(): void
+    {
+        Department::factory()->create();
+        PublicHoliday::factory()->create(['name' => 'Eerste feestdag', 'date' => '2026-01-01']);
+        PublicHoliday::factory()->create(['name' => 'Laatste feestdag', 'date' => '2026-12-25']);
+
+        $authUser = User::factory()->withPermissions(Permission::PUBLIC_HOLIDAY_READ)->fullyVerified()->create();
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::ADMIN_PUBLIC_HOLIDAY_INDEX)
+            ->assertOk()
+            ->assertSeeInOrder(['Laatste feestdag', 'Eerste feestdag']);
+    }
+
+    #[Test]
     public function testCreate(): void
     {
         Department::factory()->create();

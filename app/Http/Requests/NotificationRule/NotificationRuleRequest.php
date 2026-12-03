@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\NotificationRule;
 
 use App\Enums\NotificationRuleAnchor;
+use App\Enums\NotificationRuleRecipient;
 use App\Enums\NotificationRuleTiming;
 use App\Enums\PetitionEventType;
 use App\Http\Requests\FormRequest;
@@ -18,6 +19,7 @@ use Illuminate\Validation\Validator;
 use Webmozart\Assert\Assert;
 
 use function __;
+use function array_values;
 
 class NotificationRuleRequest extends FormRequest
 {
@@ -49,6 +51,14 @@ class NotificationRuleRequest extends FormRequest
                 'required',
                 'boolean',
             ],
+            'recipients' => [
+                'required',
+                'array',
+            ],
+            'recipients.*' => [
+                'distinct',
+                Rule::enum(NotificationRuleRecipient::class),
+            ],
         ];
     }
 
@@ -79,6 +89,7 @@ class NotificationRuleRequest extends FormRequest
             anchor: $this->getEnum('anchor', NotificationRuleAnchor::class),
             offsetDays: $this->getEnum('timing', NotificationRuleTiming::class)->offset($this->integer('days')),
             active: $this->boolean('active'),
+            recipients: array_values($this->enums('recipients', NotificationRuleRecipient::class)),
         );
     }
 

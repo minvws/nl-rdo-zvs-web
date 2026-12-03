@@ -61,6 +61,20 @@ class PetitionEvent extends EloquentModel
         return $this->contentAttributes() === $other->contentAttributes();
     }
 
+    #[Override]
+    protected function casts(): array
+    {
+        return [
+            'petition_id' => UuidCast::class,
+            'type' => PetitionEventType::class,
+            'date' => CalendarDateCast::class,
+            'penalties' => 'array',
+            'suspension_type' => SuspensionType::class,
+            'result_type' => ResultType::class,
+            'hearing_form' => HearingForm::class,
+        ];
+    }
+
     /**
      * @return array<mixed>
      */
@@ -76,19 +90,5 @@ class PetitionEvent extends EloquentModel
         ksort($attributes);
 
         return $attributes;
-    }
-
-    #[Override]
-    protected function casts(): array
-    {
-        return [
-            'petition_id' => UuidCast::class,
-            'type' => PetitionEventType::class,
-            'date' => CalendarDateCast::class,
-            'penalties' => 'array',
-            'suspension_type' => SuspensionType::class,
-            'result_type' => ResultType::class,
-            'hearing_form' => HearingForm::class,
-        ];
     }
 }

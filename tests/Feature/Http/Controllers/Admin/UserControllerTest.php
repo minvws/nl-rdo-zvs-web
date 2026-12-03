@@ -8,13 +8,19 @@ use App\Enums\Authorization\DepartmentRole;
 use App\Enums\Authorization\GlobalRole;
 use App\Enums\Authorization\Permission;
 use App\Enums\RouteName;
+use App\Enums\UserActiveFilter;
+use App\Enums\UserCriteria;
 use App\Models\Department;
 use App\Models\DepartmentUser;
 use App\Models\User;
 use App\Models\UserGlobalRole;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Config;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\FeatureTestCase;
+
+use function __;
 
 class UserControllerTest extends FeatureTestCase
 {
@@ -73,6 +79,103 @@ class UserControllerTest extends FeatureTestCase
             ->getByRoute(RouteName::ADMIN_USER_INDEX)
             ->assertOk()
             ->assertViewIs('user.index');
+    }
+
+    public function testIndexShowsOnlyActiveUsersByDefault(): void
+    {
+        $authUser = User::factory()
+            ->withPermissions(Permission::USER_READ)
+            ->fullyVerified()
+            ->create(['name' => 'Beheerder']);
+        $activeUser = User::factory()->create(['name' => 'Actieve gebruiker']);
+        $inactiveUser = User::factory()->inactive()->create(['name' => 'Inactieve gebruiker']);
+
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::ADMIN_USER_INDEX)
+            ->assertOk()
+            ->assertViewHas('activeFilters', UserActiveFilter::cases())
+            ->assertViewHas('users', static function (LengthAwarePaginator $users) use ($authUser, $activeUser): bool {
+                return $users->pluck('id')->map->toString()->all() === [$activeUser->id->toString(), $authUser->id->toString()];
+            })
+            ->assertSee($activeUser->name)
+            ->assertDontSee($inactiveUser->name);
+    }
+
+    /**
+     * @param array<int, string> $expectedNames
+     */
+    #[DataProvider('activeFilterProvider')]
+    public function testIndexFiltersOnActive(string $filterValue, array $expectedNames): void
+    {
+        $authUser = User::factory()
+            ->withPermissions(Permission::USER_READ)
+            ->fullyVerified()
+            ->create(['name' => 'Beheerder']);
+        User::factory()->create(['name' => 'Actieve gebruiker']);
+        User::factory()->inactive()->create(['name' => 'Inactieve gebruiker']);
+
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::ADMIN_USER_INDEX, ['filter' => [UserCriteria::ACTIVE->value => $filterValue]])
+            ->assertOk()
+            ->assertViewHas('users', static function (LengthAwarePaginator $users) use ($expectedNames): bool {
+                return $users->pluck('name')->all() === $expectedNames;
+            });
+    }
+
+    /**
+     * @return array<string, array{string, array<int, string>}>
+     */
+    public static function activeFilterProvider(): array
+    {
+        return [
+            'active' => [UserActiveFilter::ACTIVE->value, ['Actieve gebruiker', 'Beheerder']],
+            'inactive' => [UserActiveFilter::INACTIVE->value, ['Inactieve gebruiker']],
+            'all' => [UserActiveFilter::ALL->value, ['Actieve gebruiker', 'Beheerder', 'Inactieve gebruiker']],
+            'unknown value falls back to active' => ['foo', ['Actieve gebruiker', 'Beheerder']],
+        ];
+    }
+
+    public function testIndexMarksTheChosenFilterAsSelected(): void
+    {
+        $authUser = User::factory()
+            ->withPermissions(Permission::USER_READ)
+            ->fullyVerified()
+            ->create();
+
+        $response = $this->beUser($authUser)
+            ->getByRoute(RouteName::ADMIN_USER_INDEX, ['filter' => [UserCriteria::ACTIVE->value => UserActiveFilter::INACTIVE->value]])
+            ->assertOk()
+            ->assertSee(__('user.no_users'));
+
+        $this->assertMatchesRegularExpression('/value="inactive"\s+selected/', (string) $response->getContent());
+        $this->assertDoesNotMatchRegularExpression('/value="active"\s+selected/', (string) $response->getContent());
+    }
+
+    public function testIndexKeepsTheFilterInThePaginationLinks(): void
+    {
+        Config::set('app.pagination.user_items_per_page', 1);
+
+        $authUser = User::factory()
+            ->withPermissions(Permission::USER_READ)
+            ->fullyVerified()
+            ->create();
+        User::factory()->inactive()->count(2)->create();
+
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::ADMIN_USER_INDEX, ['filter' => [UserCriteria::ACTIVE->value => UserActiveFilter::INACTIVE->value]])
+            ->assertOk()
+            ->assertSee('filter%5Bactive%5D=inactive&amp;page=2', false);
+    }
+
+    public function testIndexIsForbiddenWithoutUserReadPermission(): void
+    {
+        $authUser = User::factory()
+            ->fullyVerified()
+            ->create();
+
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::ADMIN_USER_INDEX)
+            ->assertForbidden();
     }
 
     #[Test]

@@ -29,7 +29,9 @@ use App\Models\TimelineItem;
 use App\Models\User;
 use App\ValueObjects\CalendarDate;
 use Illuminate\Support\Number;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\DomCrawler\Crawler;
 use Tests\Feature\FeatureTestCase;
 
 use function __;
@@ -121,6 +123,40 @@ class PetitionShowControllerTest extends FeatureTestCase
             ->assertOk()
             ->assertSee(__('contact.date_first_phone_contact') . ':')
             ->assertSee(DisplayDate::date(CalendarDate::createFromFormat('Y-m-d', '2026-04-09')));
+    }
+
+    public function testShowDisplaysTheOrganisationOfAContactOnItsOwnLine(): void
+    {
+        $department = Department::factory()->create();
+        $petition = Petition::factory()->recycle($department)->create();
+        $contact = Contact::factory()->recycle($department)->create([
+            'initials' => 'J.',
+            'last_name' => 'Jansen',
+            'organisation_name' => 'Gemeente Utrecht',
+        ]);
+
+        $petition->contacts()->attach($contact, ['role' => ContactRole::APPLICANT->value]);
+
+        $response = $this->showPetitionAsContactManager($department, $petition);
+
+        $this->assertSame([['J. Jansen', 'Gemeente Utrecht']], $this->contactLinkLines($response));
+    }
+
+    public function testShowLeavesOutTheOrganisationOfAContactWithoutOne(): void
+    {
+        $department = Department::factory()->create();
+        $petition = Petition::factory()->recycle($department)->create();
+        $contact = Contact::factory()->recycle($department)->create([
+            'initials' => 'J.',
+            'last_name' => 'Jansen',
+            'organisation_name' => null,
+        ]);
+
+        $petition->contacts()->attach($contact, ['role' => ContactRole::REPRESENTATIVE->value]);
+
+        $response = $this->showPetitionAsContactManager($department, $petition);
+
+        $this->assertSame([['J. Jansen']], $this->contactLinkLines($response));
     }
 
     public function testShowIntentionallyDisplaysCrossDepartmentRelations(): void
@@ -649,5 +685,35 @@ class PetitionShowControllerTest extends FeatureTestCase
             ])
             ->assertOk()
             ->assertSee(__('attachment.no_records'));
+    }
+
+    private function showPetitionAsContactManager(Department $department, Petition $petition): TestResponse
+    {
+        $authUser = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ, Permission::CONTACT_MANAGE)
+            ->fullyVerified()
+            ->create();
+
+        return $this->beUser($authUser, true, $department)
+            ->getByRoute(RouteName::DEPARTMENTS_PETITIONS_SHOW, [
+                'department' => $department,
+                'petition' => $petition->id,
+            ])
+            ->assertOk();
+    }
+
+    /**
+     * @return list<list<string>>
+     */
+    private function contactLinkLines(TestResponse $response): array
+    {
+        $content = $response->getContent();
+        $this->assertIsString($content);
+
+        return new Crawler($content)
+            ->filter('.contact-section__contact > a')
+            ->each(static fn(Crawler $contact): array => $contact->filter('p')->each(
+                static fn(Crawler $line): string => $line->text(),
+            ));
     }
 }

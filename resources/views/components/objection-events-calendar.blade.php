@@ -1,3 +1,6 @@
+@use (App\Enums\PetitionEventType)
+@use (App\Enums\RevisedDecisionReason)
+
 <div class="objection-events-calendar-header">
     <h2 class="mb-3">{{ __('term.objection_events_calendar') }}</h2>
     <button
@@ -49,6 +52,9 @@
                     @foreach ($day->petitionEvents as $event)
                         @if ($event->hearingForm)
                             <span>{{ $event->hearingForm->label() }}</span>
+                        @endif
+                        @if ($event->type === PetitionEventType::RECEIPT_OF_REVISED_DECISION && $event->reasoning !== null)
+                            <span>{{ RevisedDecisionReason::from($event->reasoning)->label() }}</span>
                         @endif
                     @endforeach
 

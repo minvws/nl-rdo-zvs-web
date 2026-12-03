@@ -13,11 +13,20 @@ return [
     'password' => 'Wachtwoord',
     'remember_me' => 'Onthoud mij',
     'password_confirm' => 'Wachtwoord bevestigen',
-    'no_users' => 'Er zijn nog geen gebruikers ingevoerd.',
+    'no_users' => 'Er zijn geen gebruikers gevonden.',
     'password_reset_success' => 'Je wachtwoord is succesvol hersteld',
     'otp_reset' => 'Tweefactorauthenticatie herstellen',
     'otp_reset_success' => 'Tweefactorauthenticatie hersteld',
     'active' => 'Actief',
+
+    'filter' => [
+        'active' => [
+            'label' => 'Status',
+            'active' => 'Actief',
+            'inactive' => 'Inactief',
+            'all' => 'Alle',
+        ],
+    ],
 
     'mail' => [
         'email_verification' => [

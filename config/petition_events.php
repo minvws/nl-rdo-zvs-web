@@ -14,8 +14,8 @@ return [
     'department_availability' => [
         PetitionEventType::MEETING_SCHEDULED->value => ['team-a', 'team-b', 'team-c'],
         PetitionEventType::COMMITTEE_HEARING_DETERMINED->value => ['wjz-bb'],
-        PetitionEventType::REFERRED_TO_DEPARTMENT->value => ['team-i'],
-        PetitionEventType::ANSWER_RECEIVED->value => ['team-i'],
+        PetitionEventType::REFERRED_TO_DEPARTMENT->value => ['team-d-woo'],
+        PetitionEventType::ANSWER_RECEIVED->value => ['team-d-woo'],
     ],
 
     'defaults' => [
@@ -75,6 +75,18 @@ return [
         PetitionVariant::CIVIELE_PROCEDURE->value => [
             PetitionEventType::FINAL_RESULT->value => [
                 'result_type' => ResultType::FINAL_DECISION,
+            ],
+        ],
+        PetitionVariant::HERZIENING_BOB->value => [
+            // No default penalties: the amounts of a BNT are entered by hand.
+            PetitionEventType::APPEAL_DECISION_NOT_TIMELY->value => [
+                'duration' => 14,
+            ],
+            PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED->value => [
+                'duration' => 14,
+            ],
+            PetitionEventType::FINAL_RESULT->value => [
+                'result_type' => ResultType::REVISED_OBJECTION_DECISION,
             ],
         ],
         PetitionVariant::WOO_VERZOEK->value => [

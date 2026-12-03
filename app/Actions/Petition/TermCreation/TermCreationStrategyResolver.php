@@ -8,6 +8,8 @@ use App\Actions\Petition\Contracts\TermCreationStrategyInterface;
 use App\Enums\PetitionVariant;
 use LogicException;
 
+use function sprintf;
+
 readonly class TermCreationStrategyResolver
 {
     public function __construct(
@@ -25,9 +27,10 @@ readonly class TermCreationStrategyResolver
             PetitionVariant::BEZWAAR => $this->bezwaarStrategy,
             PetitionVariant::WOO_VERZOEK => $this->wooVerzoekStrategy,
             PetitionVariant::KLACHT => $this->klachtStrategy,
-            PetitionVariant::VERZET => throw new LogicException('Verzet runs on the term engine V2 and has no V1 terms.'),
-            PetitionVariant::CIVIELE_PROCEDURE => throw new LogicException(
-                'Civiele procedure runs on the term engine V2 and has no V1 terms.',
+            PetitionVariant::VERZET,
+            PetitionVariant::CIVIELE_PROCEDURE,
+            PetitionVariant::HERZIENING_BOB => throw new LogicException(
+                sprintf('%s runs on the term engine V2 and has no V1 terms.', $type->value),
             ),
         };
     }

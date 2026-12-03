@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\NotificationRuleRecipient;
 use App\Models\Casts\CalendarDateCast;
 use App\Models\Concerns\HasCreatedAt;
 use App\Models\Concerns\HasId;
@@ -22,6 +23,7 @@ use Ramsey\Uuid\UuidInterface;
  *
  * @property UuidInterface $notification_rule_id
  * @property UuidInterface $petition_id
+ * @property NotificationRuleRecipient $recipient
  * @property CalendarDate $anchor_date
  * @property CalendarDate $trigger_date
  * @property CarbonImmutable $created_at
@@ -60,6 +62,7 @@ class NotificationRuleDelivery extends EloquentModel
     protected function casts(): array
     {
         return [
+            'recipient' => NotificationRuleRecipient::class,
             'anchor_date' => CalendarDateCast::class,
             'trigger_date' => CalendarDateCast::class,
         ];

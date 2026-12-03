@@ -90,13 +90,6 @@ class WizardEventCollection
         return $this->countOfType($opening) > $this->countOfType($closing);
     }
 
-    private function countOfType(PetitionEventType $type): int
-    {
-        return $this->events->filter(
-            static fn(PetitionEventData $event): bool => $event->type === $type,
-        )->count();
-    }
-
     /**
      * @return array<int, array{type: string, date: string, duration?: int|null, penalties?: array<int, array{amount: int, duration: int}>, created_at: CarbonImmutable}>
      */
@@ -105,6 +98,13 @@ class WizardEventCollection
         return $this->events->map(
             static fn(PetitionEventData $event): array => $event->toArray(),
         )->all();
+    }
+
+    private function countOfType(PetitionEventType $type): int
+    {
+        return $this->events->filter(
+            static fn(PetitionEventData $event): bool => $event->type === $type,
+        )->count();
     }
 
     private function positionOf(PetitionEventData $event): int

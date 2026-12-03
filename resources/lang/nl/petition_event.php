@@ -39,6 +39,7 @@ return [
         'court_session' => 'Datum zitting',
         'statement_of_defence' => 'Deadline',
         'receipt_of_civil_proceeding' => 'Datum civiele procedure',
+        'receipt_of_revised_decision' => 'Ontvangstdatum',
         'suspension_end' => 'Datum einde',
         'unspecified_adjournment_end' => 'Datum einde',
         'unspecified_adjournment' => 'Datum brief verzonden',
@@ -96,6 +97,7 @@ return [
             'court_session' => 'Datum van de zitting',
             'statement_of_defence' => 'Deadline indienen verweerschrift',
             'receipt_of_civil_proceeding' => 'Ontvangst civiele procedure',
+            'receipt_of_revised_decision' => 'Ontvangst',
             'sent_partial_decision' => 'Verzonden deelbesluit',
             'referred_to_department' => 'Doorgestuurd naar afdeling',
             'answer_received' => 'Antwoord ontvangen',
@@ -125,6 +127,7 @@ return [
             'court_session' => 'Dit is de datum van de zitting.',
             'statement_of_defence' => 'Dit is de uiterste datum waarop het verweerschrift moet zijn ingediend.',
             'receipt_of_civil_proceeding' => 'Dit is de datum waarop de civiele procedure is ontvangen.',
+            'receipt_of_revised_decision' => 'Dit is de datum waarop het herziene besluit is ontvangen. De beslistermijn gaat de dag erna in.',
             'sent_partial_decision' => 'Dit is de datum waarop een deelbesluit is verzonden.',
             'referred_to_department' => 'Dit is de datum waarop het verzoek is doorgestuurd naar een andere afdeling of organisatie.',
             'answer_received' => 'Dit is de datum waarop het antwoord van de andere afdeling of organisatie is ontvangen.',
@@ -188,6 +191,15 @@ return [
         ],
     ],
 
+    'herziening_bob' => [
+        'label' => [
+            'final_result' => 'Uitkomst',
+        ],
+        'description' => [
+            'final_result' => 'Dit is de datum waarop de uitkomst bekend is geworden.',
+        ],
+    ],
+
     'woo_verzoek' => [
         'label' => [
             'adjournment' => 'Verdagingsbrief verzonden',
@@ -213,6 +225,6 @@ return [
 
     'penalties' => [
         'title' => 'Dwangsommen',
-        'subtitle' => 'Meestal 1, maximaal 3'
-    ]
+        'subtitle' => 'Meestal 1, maximaal 3',
+    ],
 ];

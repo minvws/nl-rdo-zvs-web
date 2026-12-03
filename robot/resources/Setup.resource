@@ -236,9 +236,9 @@ Check Create Button Presence
     Go To    ${url}
     Get Element By Role    heading    name=Zaken
     IF    ${should_have_create_button}
-        Get Element Count    id=petitions-create-beroep    greater than    0
+        Get Element Count    css=a[id^="petitions-create-"]    greater than    0
     ELSE
-        Get Element Count    id=petitions-create-beroep    equals    0
+        Get Element Count    css=a[id^="petitions-create-"]    equals    0
     END
 
 Check For Notification

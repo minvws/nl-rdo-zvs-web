@@ -10,8 +10,10 @@ use App\Actions\User\UserUpdateAction;
 use App\Enums\Authorization\DepartmentRole;
 use App\Enums\Authorization\GlobalRole;
 use App\Enums\RouteName;
+use App\Enums\UserActiveFilter;
 use App\Http\Requests\User\UserCreateRequest;
 use App\Http\Requests\User\UserUpdateRequest;
+use App\Models\Builder\User\UserQueryBuilder;
 use App\Models\Department;
 use App\Models\User;
 use App\Services\User\UserRoleService;
@@ -19,6 +21,7 @@ use Illuminate\Container\Attributes\Config;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Redirector;
 use Throwable;
 
@@ -56,11 +59,16 @@ final readonly class UserController
         ]);
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $users = User::query()->paginate($this->paginationItemsPerPage);
+        $users = UserQueryBuilder::make($request)
+            ->paginate($this->paginationItemsPerPage)
+            ->withQueryString();
 
-        return $this->view->make('user.index', ['users' => $users]);
+        return $this->view->make('user.index', [
+            'users' => $users,
+            'activeFilters' => UserActiveFilter::cases(),
+        ]);
     }
 
     public function otpReset(

@@ -10,6 +10,9 @@ enum PetitionCriteria: string
     case ARCHIVE = 'archive';
     case ASSIGNED_USER = 'assigned_user';
     case CATEGORY = 'category';
+    case CREATED_AT = 'created_at';
+    case CREATED_FROM = 'created_from';
+    case CREATED_TO = 'created_to';
     case CUSTOM_PROPERTY = 'custom_property';
     case DEADLINE_AT = 'deadline_at';
     case DEADLINE_FROM = 'deadline_from';
@@ -17,6 +20,9 @@ enum PetitionCriteria: string
     case DEADLINE_DECISION_PERIOD = 'deadline_decision_period';
     case DEADLINE_NOTICE_OF_DEFAULT = 'deadline_notice_of_default';
     case DEADLINE_APPEAL_NOT_TIMELY = 'deadline_appeal_not_timely';
+    case DATE_OF_ENTRY = 'date_of_entry';
+    case DATE_OF_ENTRY_FROM = 'date_of_entry_from';
+    case DATE_OF_ENTRY_TO = 'date_of_entry_to';
     case NAME = 'name';
     case NUMBER = 'number';
     case PENALTY_TO_DATE = 'penalty_to_date';

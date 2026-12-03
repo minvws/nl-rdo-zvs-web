@@ -1,3 +1,4 @@
+@use (App\Enums\NotificationRuleRecipient)
 @use (App\Enums\RouteName)
 @use (App\Services\NotificationRule\NotificationRuleText)
 
@@ -27,6 +28,7 @@
                         <th scope="col">{{ __('notification_rule.anchor') }}</th>
                         <th scope="col">{{ __('notification_rule.days_label') }}</th>
                         <th scope="col">{{ __('notification_rule.timing') }}</th>
+                        <th scope="col">{{ __('notification_rule.recipients_label') }}</th>
                         <th scope="col">{{ __('notification_rule.active') }}</th>
                         <th>&nbsp;</th>
                     </tr>
@@ -40,6 +42,9 @@
                             <td>{{ __('notification_rule.anchors.' . $notificationRule->anchor->value) }}</td>
                             <td>{{ NotificationRuleText::term($notificationRule) }}</td>
                             <td>{{ __('notification_rule.timings.' . $notificationRule->timing()->value) }}</td>
+                            <td>
+                                {{ $notificationRule->recipients->map(static fn (NotificationRuleRecipient $recipient): string => $recipient->label())->implode(', ') }}
+                            </td>
                             <td>
                                 @if ($notificationRule->active)
                                     {{ __('general.yes') }}

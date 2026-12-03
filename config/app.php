@@ -168,6 +168,16 @@ return [
 */
     'features' => [
         'term_engine_v2' => env('TERM_ENGINE_V2_ENABLED', false),
+        // Petition variants that can be used for new petition types. Every variant must be listed.
+        'petition_variants' => [
+            'beroep' => true,
+            'bezwaar' => true,
+            'woo_verzoek' => true,
+            'klacht' => true,
+            'verzet' => env('PETITION_VARIANT_VERZET_ENABLED', false),
+            'civiele_procedure' => env('PETITION_VARIANT_CIVIELE_PROCEDURE_ENABLED', false),
+            'herziening_bob' => env('PETITION_VARIANT_HERZIENING_BOB_ENABLED', true),
+        ],
     ],
 
 ];

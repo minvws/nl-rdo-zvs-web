@@ -22,6 +22,10 @@ return [
         ExternalUrlType::PUBLICATION_PAGE->value,
         ExternalUrlType::DECISION_PAGE->value,
     ],
+    PetitionVariant::HERZIENING_BOB->value => [
+        ExternalUrlType::PUBLICATION_PAGE->value,
+        ExternalUrlType::DECISION_PAGE->value,
+    ],
     PetitionVariant::BEZWAAR->value => [
         ExternalUrlType::PUBLICATION_PAGE->value,
         ExternalUrlType::DECISION_PAGE->value,

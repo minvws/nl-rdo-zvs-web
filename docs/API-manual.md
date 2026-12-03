@@ -263,7 +263,7 @@ curl -H "Authorization: Bearer TOKEN" \
 
 ### GET /api/v1/notification_rules
 
-`notification_rules` are the rules each department sets up to notify the primary assignee of a petition a
+`notification_rules` are the rules each department sets up to notify the people involved in a petition a
 number of days before or after an event or the petition deadline.
 
 **Response Fields:**
@@ -272,7 +272,7 @@ number of days before or after an event or the petition deadline.
 - `anchor` - Date the rule counts from (`event_date`, `event_end_date`, `petition_deadline`)
 - `event_type` - Petition event type for the `event_date` and `event_end_date` anchors, otherwise `null`
 - `offset_days` - Calendar days from the anchor: negative is before it, `0` is on it, positive is after it
-- `recipient` - Who receives the notification (`primary_assignee`)
+- `recipients` - Who receives the notification, a list of `primary_assignee` and `secondary_assignee` (the "achtervang")
 - `active` - Whether the rule still sends notifications
 - `active_from` - First trigger date the rule sends notifications for
 - `created_at` - Creation timestamp

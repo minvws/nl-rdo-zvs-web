@@ -5,7 +5,7 @@
     @if ($notificationRule === null)
         <p>{{ __('notification_rule.preview_incomplete') }}</p>
     @else
-        <p>{{ __('notification_rule.mail.greeting') }}</p>
+        <p>{{ $greeting }}</p>
         <p>
             {{ __('notification_rule.mail.intro', ['number' => __('notification_rule.mail.number_placeholder')]) }}
             <br />

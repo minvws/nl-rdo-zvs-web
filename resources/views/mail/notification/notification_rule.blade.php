@@ -1,6 +1,6 @@
 <x-mail::message>
     <div>
-        <p>{{ __('notification_rule.mail.greeting') }}</p>
+        <p>{{ $greeting }}</p>
         <p>
             {{ __('notification_rule.mail.intro', ['number' => $petitionNumber]) }}
             <br />

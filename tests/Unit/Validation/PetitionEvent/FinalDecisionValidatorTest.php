@@ -46,7 +46,8 @@ class FinalDecisionValidatorTest extends TestCase
                     . ' ' . __('general.or') . ' ' . PetitionEventType::PETITION_RECEIVED->label()
                     . ' ' . __('general.or') . ' ' . PetitionEventType::RECEIPT_OF_COMPLAINT->label()
                     . ' ' . __('general.or') . ' ' . PetitionEventType::RECEIPT_OF_OPPOSITION->label()
-                    . ' ' . __('general.or') . ' ' . PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING->label(),
+                    . ' ' . __('general.or') . ' ' . PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING->label()
+                    . ' ' . __('general.or') . ' ' . PetitionEventType::RECEIPT_OF_REVISED_DECISION->label(),
             ]),
             $result->getErrors()['general'],
         );

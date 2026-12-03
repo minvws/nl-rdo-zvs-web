@@ -41,7 +41,7 @@ class DepartmentConfigurationServiceTest extends TestCase
         );
         $this->assertSame(
             UnspecifiedAdjournmentMode::FREEZES_TERMS,
-            $this->service->unspecifiedAdjournmentMode(Department::factory()->make(['slug' => 'team-i'])),
+            $this->service->unspecifiedAdjournmentMode(Department::factory()->make(['slug' => 'team-d-woo'])),
         );
     }
 
@@ -217,11 +217,11 @@ class DepartmentConfigurationServiceTest extends TestCase
 
     public function testIsEventTypeAvailableOffersTheReferralEventsOnlyToTeamI(): void
     {
-        $teamI = Department::factory()->make(['slug' => 'team-i']);
+        $teamD = Department::factory()->make(['slug' => 'team-d-woo']);
         $teamA = Department::factory()->make(['slug' => 'team-a']);
 
-        $this->assertTrue($this->service->isEventTypeAvailable($teamI, PetitionEventType::REFERRED_TO_DEPARTMENT));
-        $this->assertTrue($this->service->isEventTypeAvailable($teamI, PetitionEventType::ANSWER_RECEIVED));
+        $this->assertTrue($this->service->isEventTypeAvailable($teamD, PetitionEventType::REFERRED_TO_DEPARTMENT));
+        $this->assertTrue($this->service->isEventTypeAvailable($teamD, PetitionEventType::ANSWER_RECEIVED));
         $this->assertFalse($this->service->isEventTypeAvailable($teamA, PetitionEventType::REFERRED_TO_DEPARTMENT));
         $this->assertFalse($this->service->isEventTypeAvailable($teamA, PetitionEventType::ANSWER_RECEIVED));
     }

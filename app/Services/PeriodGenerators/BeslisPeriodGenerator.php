@@ -49,6 +49,7 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
                     PetitionEventType::RECEIPT_OF_OBJECTION,
                     PetitionEventType::PETITION_RECEIVED,
                     PetitionEventType::RECEIPT_OF_COMPLAINT,
+                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
                 ],
                 true,
             ),
@@ -75,11 +76,26 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
             $lastDayType = $extension->type;
         }
 
+        if (!$this->appliesAtw($receipt)) {
+            $calendar->upsertDay($lastDay, ['isDeadline' => true]);
+
+            return;
+        }
+
         if (!$lastDay->equals($statutoryLastDay)) {
             $this->addStatutoryAtwDaysBeforeExtension($calendar, $statutoryLastDay);
         }
 
         $this->markDeadline($calendar, $lastDay, $lastDayType);
+    }
+
+    /**
+     * The decision period of a herziening BOB is not subject to the Algemene termijnenwet, so a last
+     * day that is not a working day does not move to the next one.
+     */
+    private function appliesAtw(PetitionEventData $receipt): bool
+    {
+        return $receipt->type !== PetitionEventType::RECEIPT_OF_REVISED_DECISION;
     }
 
     /**

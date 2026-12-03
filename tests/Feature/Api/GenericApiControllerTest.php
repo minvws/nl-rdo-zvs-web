@@ -313,9 +313,18 @@ class GenericApiControllerTest extends FeatureTestCase
             ->assertJsonPath('data.0.anchor', 'event_date')
             ->assertJsonPath('data.0.event_type', 'actual_disclosure')
             ->assertJsonPath('data.0.offset_days', 14)
-            ->assertJsonPath('data.0.recipient', 'primary_assignee')
+            ->assertJsonPath('data.0.recipients', ['primary_assignee'])
             ->assertJsonPath('data.0.active', true)
             ->assertJsonPath('data.0.active_from', '2026-10-12');
+    }
+
+    public function testNotificationRulesEndpointIgnoresAFilterOnTheRecipients(): void
+    {
+        NotificationRule::factory()->create();
+
+        $this->getJson('/api/v1/notification_rules?recipients=primary_assignee')
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
     }
 
     public function testFilteringPetitionTagByTagId(): void
