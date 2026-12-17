@@ -24,14 +24,16 @@ use App\ValueObjects\PetitionEventData;
 use Illuminate\Support\Collection;
 
 use function collect;
-use function in_array;
 
 class DerivedState
 {
     /** @var Collection<int, PetitionEventData> */
     private Collection $events;
+
     private EventCalendar $calendar;
+
     private UnspecifiedAdjournmentMode $unspecifiedAdjournmentMode = UnspecifiedAdjournmentMode::FREEZES_TERMS;
+
     private bool $isCalendarBuilt = false;
 
     public function withUnspecifiedAdjournmentMode(UnspecifiedAdjournmentMode $mode): self
@@ -51,6 +53,15 @@ class DerivedState
         $this->isCalendarBuilt = false;
 
         return $this;
+    }
+
+    /**
+     * A copy of this state with one more event, for a rule that checks the calendar the event itself
+     * makes. This state and its calendar do not change.
+     */
+    public function withEvent(PetitionEventData $event): self
+    {
+        return (clone $this)->addEvents($this->events->concat([$event]));
     }
 
     /**
@@ -115,18 +126,7 @@ class DerivedState
     public function dateOfEntry(): ?CalendarDate
     {
         $receiptEvent = $this->events->first(
-            static fn(PetitionEventData $event): bool => in_array(
-                $event->type,
-                [
-                    PetitionEventType::RECEIPT_OF_OBJECTION,
-                    PetitionEventType::PETITION_RECEIVED,
-                    PetitionEventType::RECEIPT_OF_COMPLAINT,
-                    PetitionEventType::RECEIPT_OF_OPPOSITION,
-                    PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING,
-                    PetitionEventType::RECEIPT_OF_REVISED_DECISION,
-                ],
-                true,
-            ),
+            static fn(PetitionEventData $event): bool => $event->type->isReceipt(),
         );
 
         return $receiptEvent?->date;

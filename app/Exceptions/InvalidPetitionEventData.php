@@ -52,4 +52,11 @@ class InvalidPetitionEventData extends DomainException
             sprintf('Event type "%s" does not support a withdrawal duration', $type->value),
         );
     }
+
+    public static function courtRulingReferenceNotAllowed(PetitionEventType $type): self
+    {
+        return new self(
+            sprintf('Event type "%s" does not support a court ruling reference', $type->value),
+        );
+    }
 }

@@ -48,7 +48,7 @@ use function sprintf;
  * itself, see withClosedVariants().
  *
  * @phpstan-type EventData array{type: PetitionEventType, days_ago: int, duration?: int, penalties?: list<array{amount: int, duration: int}>, suspension_type?: SuspensionType, result_type?: ResultType, hearing_form?: HearingForm, reasoning?: string, withdrawal_duration?: int}
- * @phpstan-type Scenario array{team: string, type: string, variant: PetitionVariant, name: string, description: string, title?: string, closed?: bool, events: list<EventData>}
+ * @phpstan-type Scenario array{team: string, type: string, variant: PetitionVariant, name: string, description: string, title?: string, status_group?: StatusGroup|null, events: list<EventData>}
  */
 class TermEngineV2PetitionSeeder extends Seeder
 {
@@ -117,206 +117,316 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $scenarios = [
             'Net ontvangen' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 5, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 2, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 5, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 2, 42),
+                ],
             ],
             'Lopend, ruim binnen de beslistermijn' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 30, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 20, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 30, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 20, 42),
+                ],
             ],
-            'Beslistermijn verloopt over 3 dagen' => self::objection(71),
+            'Beslistermijn verloopt over 3 dagen' => [
+                'status_group' => null,
+                'events' => self::objection(71),
+            ],
             'Beslistermijn verstreken, nog geen ingebrekestelling' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 90, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 80, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 90, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 80, 42),
+                ],
             ],
             'Verdaagd met 6 weken' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
-                self::event(PetitionEventType::ADJOURNMENT, 20, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
+                    self::event(PetitionEventType::ADJOURNMENT, 20, 42),
+                ],
             ],
             'Opgeschort met brief, opschorting loopt' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 50, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 40, 42),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 10, 28, suspensionType: SuspensionType::SUSPENSION),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 50, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 40, 42),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 10, 28, suspensionType: SuspensionType::SUSPENSION),
+                ],
             ],
             'Opschorting vroegtijdig beeindigd' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 30, 28, suspensionType: SuspensionType::SUSPENSION),
-                self::event(PetitionEventType::SUSPENSION_END, 15),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 30, 28, suspensionType: SuspensionType::SUSPENSION),
+                    self::event(PetitionEventType::SUSPENSION_END, 15),
+                ],
             ],
             'Opschorting voor het specificeren van gronden' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 25, 14, suspensionType: SuspensionType::SPECIFICATION),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 25, 14, suspensionType: SuspensionType::SPECIFICATION),
+                ],
             ],
             'Opschorting voor overleg met bezwaarde' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 12, 28, suspensionType: SuspensionType::CONSULTATION),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 12, 28, suspensionType: SuspensionType::CONSULTATION),
+                ],
             ],
             'Gespecificeerde aanhouding' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 10, 28, suspensionType: SuspensionType::SPECIFIED_ADJOURNMENT),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
+                    self::event(
+                        PetitionEventType::LETTER_OF_SUSPENSION_SENT,
+                        10,
+                        28,
+                        suspensionType: SuspensionType::SPECIFIED_ADJOURNMENT,
+                    ),
+                ],
             ],
             'Ongespecificeerde aanhouding loopt nog' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 50, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 40, 42),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    10,
-                    withdrawalDuration: 28,
-                    reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
-                ),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 50, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 40, 42),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        10,
+                        withdrawalDuration: 28,
+                        reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
+                    ),
+                ],
             ],
             'Ongespecificeerde aanhouding beeindigd door gebeurtenis' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    30,
-                    withdrawalDuration: 28,
-                    reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
-                ),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 5, reasoning: AdjournmentEndReason::Event->value),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        30,
+                        withdrawalDuration: 28,
+                        reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
+                    ),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 5, reasoning: AdjournmentEndReason::Event->value),
+                ],
             ],
             'Ongespecificeerde aanhouding ingetrokken' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    30,
-                    withdrawalDuration: 28,
-                    reasoning: 'Bezwaarde vroeg om uitstel.',
-                ),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 5, reasoning: AdjournmentEndReason::Withdrawal->value),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        30,
+                        withdrawalDuration: 28,
+                        reasoning: 'Bezwaarde vroeg om uitstel.',
+                    ),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 5, reasoning: AdjournmentEndReason::Withdrawal->value),
+                ],
             ],
             'Hoorzitting ingepland' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 30, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 20, 42),
-                self::event(PetitionEventType::MEETING_SCHEDULED, 5, 21),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 30, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 20, 42),
+                    self::event(PetitionEventType::MEETING_SCHEDULED, 5, 21),
+                ],
             ],
             'Hoorzitting gehouden, digitaal' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
-                self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::DIGITAL),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
+                    self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::DIGITAL),
+                ],
             ],
             'Ingebrekestelling ontvangen, dwangsom loopt' => [
-                ...self::objection(90),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 8, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(90),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 8, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Ingebrekestelling ontvangen, dwangsom verbeurd' => [
-                ...self::objection(150),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 65, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(150),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 65, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Ingebrekestelling ingetrokken' => [
-                ...self::objection(90),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 8, 14, penalties: self::noticeOfDefaultPenalties(1)),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 4),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(90),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 8, 14, penalties: self::noticeOfDefaultPenalties(1)),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 4),
+                ],
             ],
             'Beroep niet tijdig ingesteld, dwangsom loopt' => [
-                ...self::objection(190),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 100, 14, penalties: self::noticeOfDefaultPenalties(3)),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 40),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 30, 14, penalties: self::appealNotTimelyPenalties()),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(190),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 100, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 40),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 30, 14, penalties: self::appealNotTimelyPenalties()),
+                ],
             ],
             'Afgerond, gegrond binnen de termijn' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    10,
-                    resultType: ResultType::FINAL_DECISION,
-                    reasoning: 'Bezwaar gegrond verklaard.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 60, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 50, 42),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        10,
+                        resultType: ResultType::FINAL_DECISION,
+                        reasoning: 'Bezwaar gegrond verklaard.',
+                    ),
+                ],
             ],
             'Afgerond, bezwaar ingetrokken' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
-                self::event(PetitionEventType::FINAL_RESULT, 12, resultType: ResultType::WITHDRAWN),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
+                    self::event(PetitionEventType::FINAL_RESULT, 12, resultType: ResultType::WITHDRAWN),
+                ],
             ],
             'Afgerond, doorgezonden' => [
-                ...self::objection(30),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    7,
-                    resultType: ResultType::FORWARDED,
-                    reasoning: 'Doorgezonden naar het bevoegde bestuursorgaan.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    ...self::objection(30),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        7,
+                        resultType: ResultType::FORWARDED,
+                        reasoning: 'Doorgezonden naar het bevoegde bestuursorgaan.',
+                    ),
+                ],
             ],
             'Beroep niet tijdig ontvangen, nog zonder beslissing' => [
-                ...self::objection(150),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 60, 14, penalties: self::noticeOfDefaultPenalties(3)),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(150),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 60, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+                ],
             ],
             'Beroep niet tijdig ontvangen zonder ingebrekestelling' => [
-                ...self::objection(100),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 15),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(100),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 15),
+                ],
             ],
             'Beroep niet tijdig ingesteld, dwangsom verbeurd' => [
-                ...self::objection(400),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 300, 14, penalties: self::noticeOfDefaultPenalties(3)),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 250),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 240, 14, penalties: self::appealNotTimelyPenalties()),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(400),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 300, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 250),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 240, 14, penalties: self::appealNotTimelyPenalties()),
+                ],
             ],
             'Tweede ingebrekestelling na intrekking van de eerste' => [
-                ...self::objection(150),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 65, 14, penalties: self::noticeOfDefaultPenalties(3)),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 50),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(150),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 65, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 50),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Opschorting beeindigd, daarna ingebrekestelling' => [
-                ...self::objection(130),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 100, 28, suspensionType: SuspensionType::SUSPENSION),
-                self::event(PetitionEventType::SUSPENSION_END, 80),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(130),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 100, 28, suspensionType: SuspensionType::SUSPENSION),
+                    self::event(PetitionEventType::SUSPENSION_END, 80),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Verdaagd, daarna ingebrekestelling' => [
-                ...self::objection(130),
-                self::event(PetitionEventType::ADJOURNMENT, 100, 42),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 5, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(130),
+                    self::event(PetitionEventType::ADJOURNMENT, 100, 42),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 5, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Ongespecificeerde aanhouding beeindigd, daarna ingebrekestelling' => [
-                ...self::objection(130),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    110,
-                    withdrawalDuration: 28,
-                    reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
-                ),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 90, reasoning: AdjournmentEndReason::Event->value),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(130),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        110,
+                        withdrawalDuration: 28,
+                        reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
+                    ),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 90, reasoning: AdjournmentEndReason::Event->value),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Twee opschortingen na elkaar' => [
-                ...self::objection(80),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 50, 14, suspensionType: SuspensionType::SPECIFICATION),
-                self::event(PetitionEventType::SUSPENSION_END, 40),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 20, 28, suspensionType: SuspensionType::CONSULTATION),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(80),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 50, 14, suspensionType: SuspensionType::SPECIFICATION),
+                    self::event(PetitionEventType::SUSPENSION_END, 40),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 20, 28, suspensionType: SuspensionType::CONSULTATION),
+                ],
             ],
             'Twee ongespecificeerde aanhoudingen na elkaar' => [
-                ...self::objection(120),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT, 90, withdrawalDuration: 28, reasoning: 'Eerste aanhouding.'),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 70, reasoning: AdjournmentEndReason::Withdrawal->value),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT, 30, withdrawalDuration: 28, reasoning: 'Tweede aanhouding.'),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(120),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT, 90, withdrawalDuration: 28, reasoning: 'Eerste aanhouding.'),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 70, reasoning: AdjournmentEndReason::Withdrawal->value),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT, 30, withdrawalDuration: 28, reasoning: 'Tweede aanhouding.'),
+                ],
             ],
             'Hoorzitting telefonisch gehouden' => [
-                ...self::objection(40),
-                self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::TELEPHONE),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(40),
+                    self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::TELEPHONE),
+                ],
             ],
             'Hoorzitting fysiek gehouden' => [
-                ...self::objection(40),
-                self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::PHYSICAL),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(40),
+                    self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::PHYSICAL),
+                ],
             ],
             'Hoorzitting ingepland en gehouden' => [
-                ...self::objection(50),
-                self::event(PetitionEventType::MEETING_SCHEDULED, 30, 21),
-                self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::DIGITAL),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(50),
+                    self::event(PetitionEventType::MEETING_SCHEDULED, 30, 21),
+                    self::event(PetitionEventType::HEARING_DATE, 8, hearingForm: HearingForm::DIGITAL),
+                ],
             ],
             'Hoorzitting gehouden, daarna verdaagd' => [
-                ...self::objection(60),
-                self::event(PetitionEventType::HEARING_DATE, 30, hearingForm: HearingForm::PHYSICAL),
-                self::event(PetitionEventType::ADJOURNMENT, 10, 42),
+                'status_group' => null,
+                'events' => [
+                    ...self::objection(60),
+                    self::event(PetitionEventType::HEARING_DATE, 30, hearingForm: HearingForm::PHYSICAL),
+                    self::event(PetitionEventType::ADJOURNMENT, 10, 42),
+                ],
             ],
         ];
 
@@ -332,27 +442,39 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $scenarios = [
             'Commissiezitting vastgesteld' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
-                self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 10, 42),
+                'status_group' => StatusGroup::PENDING,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 40, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 30, 42),
+                    self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 10, 42),
+                ],
             ],
             'Commissiezitting gehouden' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 70, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 60, 42),
-                self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 40, 42),
-                self::event(PetitionEventType::HEARING_DATE, 10, hearingForm: HearingForm::COMMITTEE),
+                'status_group' => StatusGroup::PENDING,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 70, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 60, 42),
+                    self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 40, 42),
+                    self::event(PetitionEventType::HEARING_DATE, 10, hearingForm: HearingForm::COMMITTEE),
+                ],
             ],
             'Commissiezitting en ingebrekestelling' => [
-                ...self::objection(190),
-                self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 150, 42),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 40, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => StatusGroup::PENDING,
+                'events' => [
+                    ...self::objection(190),
+                    self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 150, 42),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 40, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
             'Afgerond na commissieadvies' => [
-                self::event(PetitionEventType::PRIMARY_DECISION, 90, 42),
-                self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 80, 42),
-                self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 55, 42),
-                self::event(PetitionEventType::HEARING_DATE, 30, hearingForm: HearingForm::COMMITTEE),
-                self::event(PetitionEventType::FINAL_RESULT, 5, resultType: ResultType::FINAL_DECISION),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PRIMARY_DECISION, 90, 42),
+                    self::event(PetitionEventType::RECEIPT_OF_OBJECTION, 80, 42),
+                    self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, 55, 42),
+                    self::event(PetitionEventType::HEARING_DATE, 30, hearingForm: HearingForm::COMMITTEE),
+                    self::event(PetitionEventType::FINAL_RESULT, 5, resultType: ResultType::FINAL_DECISION),
+                ],
             ],
         ];
 
@@ -370,224 +492,347 @@ class TermEngineV2PetitionSeeder extends Seeder
 
         $scenarios = [
             'Net ontvangen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 2, 28),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 2, 28),
+                ],
             ],
             'Lopend, ruim binnen de beslistermijn' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 10, 28),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 10, 28),
+                ],
             ],
             'Beslistermijn verloopt over 2 dagen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 26, 28),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 26, 28),
+                ],
             ],
             'Beslistermijn verstreken, nog geen ingebrekestelling' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
+                ],
             ],
             'Verdaagd met 2 weken' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 25, 28),
-                self::event(PetitionEventType::ADJOURNMENT, 5, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 25, 28),
+                    self::event(PetitionEventType::ADJOURNMENT, 5, 14),
+                ],
             ],
             'Gesprek met verzoeker ingepland' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 15, 28),
-                self::event(PetitionEventType::MEETING_SCHEDULED, 3, 7),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 15, 28),
+                    self::event(PetitionEventType::MEETING_SCHEDULED, 3, 7),
+                ],
             ],
             'Opgeschort voor precisering' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 8, 14, suspensionType: SuspensionType::SPECIFICATION),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 8, 14, suspensionType: SuspensionType::SPECIFICATION),
+                ],
             ],
             'Opschorting beeindigd na precisering' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 30, 14, suspensionType: SuspensionType::SPECIFICATION),
-                self::event(PetitionEventType::SUSPENSION_END, 20),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 30, 14, suspensionType: SuspensionType::SPECIFICATION),
+                    self::event(PetitionEventType::SUSPENSION_END, 20),
+                ],
             ],
             'Ongespecificeerde aanhouding loopt nog' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    7,
-                    withdrawalDuration: 14,
-                    reasoning: 'Wachten op reactie van een andere bestuursorgaan.',
-                ),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        7,
+                        withdrawalDuration: 14,
+                        reasoning: 'Wachten op reactie van een andere bestuursorgaan.',
+                    ),
+                ],
             ],
             'Deelbesluit verstuurd, zaak loopt door' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
-                self::event(PetitionEventType::SENT_PARTIAL_DECISION, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
+                    self::event(PetitionEventType::SENT_PARTIAL_DECISION, 10),
+                ],
             ],
             'Advies buiten de termijn' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
-                self::event(PetitionEventType::OPINION_OUTSIDE_TERM, 20),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
+                    self::event(PetitionEventType::OPINION_OUTSIDE_TERM, 20),
+                ],
             ],
             'Ingebrekestelling ontvangen, dwangsom loopt' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 70, 28),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 70, 28),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                ],
             ],
             'Ingebrekestelling ingetrokken' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 70, 28),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 25, 14),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 15),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 70, 28),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 25, 14),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 15),
+                ],
             ],
             'Beroep niet tijdig ingesteld' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 150, 28),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 100, 14),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14, penalties: $penalties),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 150, 28),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 100, 14),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14, penalties: $penalties),
+                ],
             ],
             'Afgerond met een besluit, nog niet openbaar' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 5, resultType: ResultType::FINAL_DECISION),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 5, resultType: ResultType::FINAL_DECISION),
+                ],
             ],
             'Afgerond met een besluit, feitelijk verstrekt' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 12, resultType: ResultType::FINAL_DECISION),
-                self::event(PetitionEventType::ACTUAL_DISCLOSURE, 8),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 12, resultType: ResultType::FINAL_DECISION),
+                    self::event(PetitionEventType::ACTUAL_DISCLOSURE, 8),
+                ],
             ],
             'Afgerond met een besluit, verstrekt en gepubliceerd' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 25, resultType: ResultType::FINAL_DECISION),
-                self::event(PetitionEventType::ACTUAL_DISCLOSURE, 15),
-                self::event(PetitionEventType::PUBLICATION_DATE, 3),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 25, resultType: ResultType::FINAL_DECISION),
+                    self::event(PetitionEventType::ACTUAL_DISCLOSURE, 15),
+                    self::event(PetitionEventType::PUBLICATION_DATE, 3),
+                ],
             ],
             'Afgerond op artikel 5.5 verzoek' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 10, resultType: ResultType::FINAL_DECISION_55_REQUEST),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 10, resultType: ResultType::FINAL_DECISION_55_REQUEST),
+                ],
             ],
             'Afgerond, verzoek ingetrokken' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 4, resultType: ResultType::WITHDRAWN),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 4, resultType: ResultType::WITHDRAWN),
+                ],
             ],
             'Afgerond, doorverwezen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 6, resultType: ResultType::FORWARDED),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 6, resultType: ResultType::FORWARDED),
+                ],
             ],
             'Afgerond, informatie was al openbaar' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 6, resultType: ResultType::ALREADY_PUBLIC),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 6, resultType: ResultType::ALREADY_PUBLIC),
+                ],
             ],
             'Afgerond, afgewezen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 35, 28),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    9,
-                    resultType: ResultType::REJECTED,
-                    reasoning: 'Uitzonderingsgrond artikel 5.1 Woo.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 35, 28),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        9,
+                        resultType: ResultType::REJECTED,
+                        reasoning: 'Uitzonderingsgrond artikel 5.1 Woo.',
+                    ),
+                ],
             ],
             'Afgerond, niet-ontvankelijk' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    8,
-                    resultType: ResultType::DISMISSED,
-                    reasoning: 'Verzoek onvoldoende gespecificeerd.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        8,
+                        resultType: ResultType::DISMISSED,
+                        reasoning: 'Verzoek onvoldoende gespecificeerd.',
+                    ),
+                ],
             ],
             'Afgerond, heroverwogen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 45, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 9, resultType: ResultType::RECONSIDERED),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 45, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 9, resultType: ResultType::RECONSIDERED),
+                ],
             ],
             'Afgerond, anders' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    6,
-                    resultType: ResultType::OTHER,
-                    reasoning: 'Verzoek is samengevoegd met een ander verzoek.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        6,
+                        resultType: ResultType::OTHER,
+                        reasoning: 'Verzoek is samengevoegd met een ander verzoek.',
+                    ),
+                ],
             ],
             'Afgerond op artikel 5.5 verzoek, feitelijk verstrekt' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
-                self::event(PetitionEventType::FINAL_RESULT, 15, resultType: ResultType::FINAL_DECISION_55_REQUEST),
-                self::event(PetitionEventType::ACTUAL_DISCLOSURE, 5),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
+                    self::event(PetitionEventType::FINAL_RESULT, 15, resultType: ResultType::FINAL_DECISION_55_REQUEST),
+                    self::event(PetitionEventType::ACTUAL_DISCLOSURE, 5),
+                ],
             ],
             'Afgewezen en gepubliceerd' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    20,
-                    resultType: ResultType::REJECTED,
-                    reasoning: 'Uitzonderingsgrond artikel 5.1 Woo.',
-                ),
-                self::event(PetitionEventType::PUBLICATION_DATE, 4),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        20,
+                        resultType: ResultType::REJECTED,
+                        reasoning: 'Uitzonderingsgrond artikel 5.1 Woo.',
+                    ),
+                    self::event(PetitionEventType::PUBLICATION_DATE, 4),
+                ],
             ],
             'Opgeschort voor consultatie' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 6, 14, suspensionType: SuspensionType::CONSULTATION),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 6, 14, suspensionType: SuspensionType::CONSULTATION),
+                ],
             ],
             'Opgeschort, brief verzonden' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 6, 14, suspensionType: SuspensionType::SUSPENSION),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 6, 14, suspensionType: SuspensionType::SUSPENSION),
+                ],
             ],
             'Gespecificeerde aanhouding' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 6, 14, suspensionType: SuspensionType::SPECIFIED_ADJOURNMENT),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 6, 14, suspensionType: SuspensionType::SPECIFIED_ADJOURNMENT),
+                ],
             ],
             'Ongespecificeerde aanhouding beeindigd door gebeurtenis' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    30,
-                    withdrawalDuration: 14,
-                    reasoning: 'Wachten op reactie van een ander bestuursorgaan.',
-                ),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 10, reasoning: AdjournmentEndReason::Event->value),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        30,
+                        withdrawalDuration: 14,
+                        reasoning: 'Wachten op reactie van een ander bestuursorgaan.',
+                    ),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 10, reasoning: AdjournmentEndReason::Event->value),
+                ],
             ],
             'Ongespecificeerde aanhouding ingetrokken' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    30,
-                    withdrawalDuration: 14,
-                    reasoning: 'Verzoeker vroeg om uitstel.',
-                ),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 10, reasoning: AdjournmentEndReason::Withdrawal->value),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        30,
+                        withdrawalDuration: 14,
+                        reasoning: 'Verzoeker vroeg om uitstel.',
+                    ),
+                    self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END, 10, reasoning: AdjournmentEndReason::Withdrawal->value),
+                ],
             ],
             'Verdaagd, daarna ingebrekestelling' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
-                self::event(PetitionEventType::ADJOURNMENT, 80, 14),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
+                    self::event(PetitionEventType::ADJOURNMENT, 80, 14),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 30, 14),
+                ],
             ],
             'Opschorting beeindigd, daarna ingebrekestelling' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
-                self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 80, 14, suspensionType: SuspensionType::SPECIFICATION),
-                self::event(PetitionEventType::SUSPENSION_END, 65),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
+                    self::event(PetitionEventType::LETTER_OF_SUSPENSION_SENT, 80, 14, suspensionType: SuspensionType::SPECIFICATION),
+                    self::event(PetitionEventType::SUSPENSION_END, 65),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                ],
             ],
             'Advies buiten de termijn, daarna ingebrekestelling' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 90, 28),
-                self::event(PetitionEventType::OPINION_OUTSIDE_TERM, 50),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 90, 28),
+                    self::event(PetitionEventType::OPINION_OUTSIDE_TERM, 50),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                ],
             ],
             'Tweede ingebrekestelling na intrekking van de eerste' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 120, 28),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 80, 14),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 60),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 120, 28),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 80, 14),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_WITHDRAWN, 60),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                ],
             ],
             'Beroep niet tijdig ontvangen, nog zonder beslissing' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 65, 14),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 65, 14),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+                ],
             ],
             'Beroep niet tijdig ingesteld, dwangsom verbeurd' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 400, 28),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 350, 14),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 300),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 290, 14, penalties: self::appealNotTimelyPenalties()),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 400, 28),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 350, 14),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 300),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 290, 14, penalties: self::appealNotTimelyPenalties()),
+                ],
             ],
             'Twee deelbesluiten, zaak loopt door' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 70, 28),
-                self::event(PetitionEventType::SENT_PARTIAL_DECISION, 30),
-                self::event(PetitionEventType::SENT_PARTIAL_DECISION, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 70, 28),
+                    self::event(PetitionEventType::SENT_PARTIAL_DECISION, 30),
+                    self::event(PetitionEventType::SENT_PARTIAL_DECISION, 10),
+                ],
             ],
             'Deelbesluit verstuurd en feitelijk verstrekt' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
-                self::event(PetitionEventType::SENT_PARTIAL_DECISION, 20),
-                self::event(PetitionEventType::ACTUAL_DISCLOSURE, 5),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 50, 28),
+                    self::event(PetitionEventType::SENT_PARTIAL_DECISION, 20),
+                    self::event(PetitionEventType::ACTUAL_DISCLOSURE, 5),
+                ],
             ],
             'Deelbesluit, verstrekt, afgerond en gepubliceerd' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 80, 28),
-                self::event(PetitionEventType::SENT_PARTIAL_DECISION, 50),
-                self::event(PetitionEventType::ACTUAL_DISCLOSURE, 30),
-                self::event(PetitionEventType::FINAL_RESULT, 10, resultType: ResultType::FINAL_DECISION),
-                self::event(PetitionEventType::PUBLICATION_DATE, 3),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 80, 28),
+                    self::event(PetitionEventType::SENT_PARTIAL_DECISION, 50),
+                    self::event(PetitionEventType::ACTUAL_DISCLOSURE, 30),
+                    self::event(PetitionEventType::FINAL_RESULT, 10, resultType: ResultType::FINAL_DECISION),
+                    self::event(PetitionEventType::PUBLICATION_DATE, 3),
+                ],
             ],
         ];
 
@@ -603,42 +848,63 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $scenarios = [
             'Net ontvangen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 2, 28),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 2, 28),
+                ],
             ],
             'Doorverwezen naar een afdeling, wacht op antwoord' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 8),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 20, 28),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 8),
+                ],
             ],
             'Doorverwezen, beslistermijn verstreken zonder antwoord' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 40),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 60, 28),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 40),
+                ],
             ],
             'Doorverwezen en antwoord ontvangen' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 20),
-                self::event(PetitionEventType::ANSWER_RECEIVED, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 30, 28),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 20),
+                    self::event(PetitionEventType::ANSWER_RECEIVED, 10),
+                ],
             ],
             'Twee keer doorverwezen, tweede antwoord nog open' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 30),
-                self::event(PetitionEventType::ANSWER_RECEIVED, 20),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 30),
+                    self::event(PetitionEventType::ANSWER_RECEIVED, 20),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 10),
+                ],
             ],
             'Doorverwezen en ongespecificeerde aanhouding' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 30),
-                self::event(
-                    PetitionEventType::UNSPECIFIED_ADJOURNMENT,
-                    10,
-                    withdrawalDuration: 14,
-                    reasoning: 'Wachten op antwoord van de afdeling.',
-                ),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 40, 28),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 30),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        10,
+                        withdrawalDuration: 14,
+                        reasoning: 'Wachten op antwoord van de afdeling.',
+                    ),
+                ],
             ],
             'Doorverwezen, antwoord ontvangen en ingebrekestelling' => [
-                self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
-                self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 80),
-                self::event(PetitionEventType::ANSWER_RECEIVED, 60),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::PETITION_RECEIVED, 100, 28),
+                    self::event(PetitionEventType::REFERRED_TO_DEPARTMENT, 80),
+                    self::event(PetitionEventType::ANSWER_RECEIVED, 60),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 20, 14),
+                ],
             ],
         ];
 
@@ -652,41 +918,68 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $scenarios = [
             'Net ontvangen' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 2, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 2, 42),
+                ],
             ],
             'Lopend, ruim binnen de termijn' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 14, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 14, 42),
+                ],
             ],
             'Termijn verloopt over 4 dagen' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 38, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 38, 42),
+                ],
             ],
             'Termijn verstreken' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 70, 42),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 70, 42),
+                ],
             ],
             'Verdaagd met 4 weken' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 35, 42),
-                self::event(PetitionEventType::ADJOURNMENT, 10, 28),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 35, 42),
+                    self::event(PetitionEventType::ADJOURNMENT, 10, 28),
+                ],
             ],
             'Afgerond binnen de termijn' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 30, 42),
-                self::event(PetitionEventType::FINAL_RESULT, 6, resultType: ResultType::FINAL_DECISION),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 30, 42),
+                    self::event(PetitionEventType::FINAL_RESULT, 6, resultType: ResultType::FINAL_DECISION),
+                ],
             ],
             'Afgerond buiten de termijn' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 80, 42),
-                self::event(PetitionEventType::FINAL_RESULT, 10, resultType: ResultType::FINAL_DECISION),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 80, 42),
+                    self::event(PetitionEventType::FINAL_RESULT, 10, resultType: ResultType::FINAL_DECISION),
+                ],
             ],
             'Afgerond, klacht ingetrokken' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 25, 42),
-                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 25, 42),
+                    self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                ],
             ],
             'Afgerond, anders' => [
-                self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 25, 42),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    8,
-                    resultType: ResultType::OTHER,
-                    reasoning: 'Klacht is niet in behandeling genomen.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_COMPLAINT, 25, 42),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        8,
+                        resultType: ResultType::OTHER,
+                        reasoning: 'Klacht is niet in behandeling genomen.',
+                    ),
+                ],
             ],
         ];
 
@@ -700,37 +993,55 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $scenarios = [
             'Net ontvangen' => [
-                self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 2),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 2),
+                ],
             ],
             'Zitting geweest' => [
-                self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 30),
-                self::event(PetitionEventType::COURT_SESSION, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 30),
+                    self::event(PetitionEventType::COURT_SESSION, 10),
+                ],
             ],
             'Verweerschrift ingediend' => [
-                self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 30),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 12),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 30),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 12),
+                ],
             ],
             'Meerdere zittingen en verweerschriften door elkaar' => [
-                self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 60),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 40),
-                self::event(PetitionEventType::COURT_SESSION, 30),
-                self::event(PetitionEventType::COURT_SESSION, 20),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 60),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 40),
+                    self::event(PetitionEventType::COURT_SESSION, 30),
+                    self::event(PetitionEventType::COURT_SESSION, 20),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 10),
+                ],
             ],
             'Afgerond, verzet ingetrokken' => [
-                self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 40),
-                self::event(PetitionEventType::COURT_SESSION, 20),
-                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 40),
+                    self::event(PetitionEventType::COURT_SESSION, 20),
+                    self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                ],
             ],
             'Afgerond, anders' => [
-                self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 40),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 20),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    8,
-                    resultType: ResultType::OTHER,
-                    reasoning: 'Verzet is niet in behandeling genomen.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_OPPOSITION, 40),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 20),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        8,
+                        resultType: ResultType::OTHER,
+                        reasoning: 'Verzet is niet in behandeling genomen.',
+                    ),
+                ],
             ],
         ];
 
@@ -744,37 +1055,55 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $scenarios = [
             'Net ontvangen' => [
-                self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 2),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 2),
+                ],
             ],
             'Zitting geweest' => [
-                self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 30),
-                self::event(PetitionEventType::COURT_SESSION, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 30),
+                    self::event(PetitionEventType::COURT_SESSION, 10),
+                ],
             ],
             'Verweerschrift ingediend' => [
-                self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 30),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 12),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 30),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 12),
+                ],
             ],
             'Meerdere zittingen en verweerschriften door elkaar' => [
-                self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 60),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 40),
-                self::event(PetitionEventType::COURT_SESSION, 30),
-                self::event(PetitionEventType::COURT_SESSION, 20),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 10),
+                'status_group' => null,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 60),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 40),
+                    self::event(PetitionEventType::COURT_SESSION, 30),
+                    self::event(PetitionEventType::COURT_SESSION, 20),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 10),
+                ],
             ],
             'Afgerond, procedure ingetrokken' => [
-                self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 40),
-                self::event(PetitionEventType::COURT_SESSION, 20),
-                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 40),
+                    self::event(PetitionEventType::COURT_SESSION, 20),
+                    self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                ],
             ],
             'Afgerond, anders' => [
-                self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 40),
-                self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 20),
-                self::event(
-                    PetitionEventType::FINAL_RESULT,
-                    8,
-                    resultType: ResultType::OTHER,
-                    reasoning: 'De procedure is niet in behandeling genomen.',
-                ),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    self::event(PetitionEventType::RECEIPT_OF_CIVIL_PROCEEDING, 40),
+                    self::event(PetitionEventType::STATEMENT_OF_DEFENCE, 20),
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        8,
+                        resultType: ResultType::OTHER,
+                        reasoning: 'De procedure is niet in behandeling genomen.',
+                    ),
+                ],
             ],
         ];
 
@@ -795,61 +1124,107 @@ class TermEngineV2PetitionSeeder extends Seeder
 
         $scenarios = [
             'Net ontvangen' => [
-                $receipt(2),
+                'status_group' => null,
+                'events' => [
+                    $receipt(2),
+                ],
             ],
             'Lopend, ruim binnen de beslistermijn' => [
-                $receipt(20),
+                'status_group' => null,
+                'events' => [
+                    $receipt(20),
+                ],
             ],
             'Beslistermijn van 8 weken loopt' => [
-                $receipt(30, 8),
+                'status_group' => null,
+                'events' => [
+                    $receipt(30, 8),
+                ],
             ],
             'Beslistermijn verstreken, nog geen BNT' => [
-                $receipt(80),
+                'status_group' => null,
+                'events' => [
+                    $receipt(80),
+                ],
             ],
             'BNT ontvangen, behandeltermijn loopt' => [
-                $receipt(80),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+                'status_group' => null,
+                'events' => [
+                    $receipt(80),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 20),
+                ],
             ],
             'BNT zonder dwangsom, termijn verstreken' => [
-                $receipt(120),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14),
+                'status_group' => null,
+                'events' => [
+                    $receipt(120),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14),
+                ],
             ],
             'BNT met dwangsom, dwangsom loopt' => [
-                $receipt(120),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14, penalties: [['amount' => 25, 'duration' => 60]]),
+                'status_group' => null,
+                'events' => [
+                    $receipt(120),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 60),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 50, 14, penalties: [['amount' => 25, 'duration' => 60]]),
+                ],
             ],
             'Tweede BNT ingevoerd tijdens lopende dwangsom' => [
-                $receipt(160),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 100),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 90, 14, penalties: [['amount' => 25, 'duration' => 60]]),
-                self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 30),
-                self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 20, 14, penalties: [['amount' => 50, 'duration' => 30]]),
+                'status_group' => null,
+                'events' => [
+                    $receipt(160),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 100),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 90, 14, penalties: [['amount' => 25, 'duration' => 60]]),
+                    self::event(PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, 30),
+                    self::event(PetitionEventType::APPEAL_DECISION_NOT_TIMELY, 20, 14, penalties: [['amount' => 50, 'duration' => 30]]),
+                ],
             ],
             'Afgerond met herziene beslissing op bezwaar' => [
-                $receipt(100),
-                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::REVISED_OBJECTION_DECISION),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    $receipt(100),
+                    self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::REVISED_OBJECTION_DECISION),
+                ],
             ],
             'Ingetrokken' => [
-                $receipt(60),
-                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    $receipt(60),
+                    self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::WITHDRAWN),
+                ],
             ],
             'Doorgezonden' => [
-                $receipt(60),
-                self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::FORWARDED),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    $receipt(60),
+                    self::event(PetitionEventType::FINAL_RESULT, 8, resultType: ResultType::FORWARDED),
+                ],
             ],
             'Hoorzitting gehouden' => [
-                $receipt(30),
-                self::event(PetitionEventType::HEARING_DATE, 15, hearingForm: HearingForm::TELEPHONE),
+                'status_group' => null,
+                'events' => [
+                    $receipt(30),
+                    self::event(PetitionEventType::HEARING_DATE, 15, hearingForm: HearingForm::TELEPHONE),
+                ],
             ],
             'Lopende aanhouding' => [
-                $receipt(30),
-                self::event(PetitionEventType::UNSPECIFIED_ADJOURNMENT, 10, reasoning: 'Wachten op uitspraak in een gerelateerde zaak.'),
+                'status_group' => null,
+                'events' => [
+                    $receipt(30),
+                    self::event(
+                        PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                        10,
+                        reasoning: 'Wachten op uitspraak in een gerelateerde zaak.',
+                    ),
+                ],
             ],
             'IGS ontvangen na beslistermijn' => [
-                $receipt(90),
-                self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 10, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                'status_group' => null,
+                'events' => [
+                    $receipt(90),
+                    self::event(PetitionEventType::NOTICE_OF_DEFAULT_RECEIVED, 10, 14, penalties: self::noticeOfDefaultPenalties(3)),
+                ],
             ],
         ];
 
@@ -893,23 +1268,32 @@ class TermEngineV2PetitionSeeder extends Seeder
      * Every open scenario also exists in a variant that is closed with a decision afterwards, so each state
      * (for example a penalty that has been forfeited) is seen both before and after the final result.
      *
-     * @param array<string, list<EventData>> $scenarios
+     * @param array<string, array{status_group: StatusGroup|null, events: list<EventData>}> $scenarios
      *
-     * @return array<string, list<EventData>>
+     * @return array<string, array{status_group: StatusGroup|null, events: list<EventData>}>
      */
     private static function withClosedVariants(array $scenarios, PetitionVariant $variant): array
     {
         $result = $scenarios;
 
-        foreach ($scenarios as $name => $events) {
+        foreach ($scenarios as $name => $scenario) {
+            $events = $scenario['events'];
+
             if (self::hasFinalResult($events)) {
                 continue;
             }
 
             $latest = min(array_map(static fn (array $event): int => $event['days_ago'], $events));
             $result[$name . ', daarna afgerond met besluit'] = [
-                ...$events,
-                self::event(PetitionEventType::FINAL_RESULT, max(0, $latest - 2), resultType: ResultType::getForPetitionType($variant)[0]),
+                'status_group' => StatusGroup::CLOSED,
+                'events' => [
+                    ...$events,
+                    self::event(
+                        PetitionEventType::FINAL_RESULT,
+                        max(0, $latest - 2),
+                        resultType: ResultType::getForPetitionType($variant)[0],
+                    ),
+                ],
             ];
         }
 
@@ -917,7 +1301,7 @@ class TermEngineV2PetitionSeeder extends Seeder
     }
 
     /**
-     * @param array<string, list<EventData>> $scenarios
+     * @param array<string, array{status_group: StatusGroup|null, events: list<EventData>}> $scenarios
      *
      * @return list<Scenario>
      */
@@ -925,15 +1309,15 @@ class TermEngineV2PetitionSeeder extends Seeder
     {
         $result = [];
 
-        foreach (self::withClosedVariants($scenarios, $variant) as $name => $events) {
+        foreach (self::withClosedVariants($scenarios, $variant) as $name => $scenario) {
             $result[] = [
                 'team' => $team,
                 'type' => $type,
                 'variant' => $variant,
                 'name' => sprintf('TEv2 %s (%s) - %s', $label, $type, $name),
                 'description' => $name,
-                'closed' => self::hasFinalResult($events),
-                'events' => $events,
+                'status_group' => $scenario['status_group'],
+                'events' => $scenario['events'],
             ];
         }
 
@@ -1027,8 +1411,8 @@ class TermEngineV2PetitionSeeder extends Seeder
 
         $this->addFollowUpEvents($petition, $scenario, $eventDates, $user);
 
-        if ($scenario['closed'] ?? false) {
-            $this->closePetition($petition, $this->statusFor($petitionType, StatusGroup::CLOSED));
+        if (($scenario['status_group'] ?? null) instanceof StatusGroup) {
+            $this->updatePetitionStatus($petition, $this->statusFor($petitionType, $scenario['status_group']));
         }
     }
 
@@ -1129,7 +1513,7 @@ class TermEngineV2PetitionSeeder extends Seeder
         return $statuses->orderBy('order', $group === StatusGroup::CLOSED ? 'desc' : 'asc')->firstOrFail();
     }
 
-    private function closePetition(Petition $petition, PetitionStatus $status): void
+    private function updatePetitionStatus(Petition $petition, PetitionStatus $status): void
     {
         $petition->update(['petition_status_id' => $status->id]);
 

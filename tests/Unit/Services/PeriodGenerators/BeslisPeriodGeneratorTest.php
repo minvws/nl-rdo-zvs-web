@@ -20,6 +20,7 @@ use Tests\Helpers\FakeLegalTermDeadlineCalculator;
 use Tests\Helpers\InspectsEventCalendar;
 use Tests\TestCase;
 
+use function array_fill_keys;
 use function collect;
 use function count;
 use function range;
@@ -320,18 +321,17 @@ class BeslisPeriodGeneratorTest extends TestCase
     {
         return [
             'verdaging' => [PetitionEventType::ADJOURNMENT, DecisionPeriodType::ADJOURNMENT],
-            'afspraak' => [PetitionEventType::MEETING_SCHEDULED, DecisionPeriodType::MEETING_SCHEDULED],
             'commissiezitting' => [PetitionEventType::COMMITTEE_HEARING_DETERMINED, DecisionPeriodType::COMMITTEE_HEARING],
         ];
     }
 
     #[Test]
     #[DataProvider('extendingEventTypeProvider')]
-    public function testExtendingEventPausesTheStatutoryTerm(
+    public function testExtendingEventStartsAfterTheStatutoryTerm(
         PetitionEventType $extendingEvent,
         DecisionPeriodType $expectedType,
     ): void {
-        // Statutory 01-02, extension 01-03 to 01-08, statutory again 01-09 to Monday 01-13.
+        // Statutory 01-02 to Tuesday 01-07, the extension registered on 01-03 runs from 01-08 to Monday 01-13.
         $calendar = $this->generateCalendar([
             self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
             self::event($extendingEvent, '2025-01-03', 6),
@@ -339,16 +339,151 @@ class BeslisPeriodGeneratorTest extends TestCase
 
         $this->assertDecisionPeriodTypes([
             '2025-01-02' => DecisionPeriodType::STATUTORY,
-            '2025-01-03' => $expectedType,
+            '2025-01-03' => DecisionPeriodType::STATUTORY,
+            '2025-01-07' => DecisionPeriodType::STATUTORY,
             '2025-01-08' => $expectedType,
-            '2025-01-09' => DecisionPeriodType::STATUTORY,
-            '2025-01-13' => DecisionPeriodType::STATUTORY,
+            '2025-01-13' => $expectedType,
         ], $calendar);
-        $this->assertSame(['2025-01-02', '2025-01-03'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
-        $this->assertSame(['2025-01-08', '2025-01-13'], $this->lastDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-02', '2025-01-08'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-07', '2025-01-13'], $this->lastDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
         $this->assertSame(self::dateRange('2025-01-02', '2025-01-13'), $this->budgetDates($calendar, TermType::DECISION_PERIOD));
         $this->assertSame(['2025-01-13'], $this->deadlines($calendar));
         $this->assertSame([], $this->originalDeadlines($calendar));
+    }
+
+    #[Test]
+    public function testVerdagingRegisteredDuringTheStatutoryTermStartsWhenItEnds(): void
+    {
+        // The example of the issue: the statutory term ends on Monday 2026-04-20 and the verdaging
+        // registered on 2026-04-11 runs from 04-21 up to and including Monday 2026-06-01.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2026-03-09', 42),
+            self::event(PetitionEventType::ADJOURNMENT, '2026-04-11', 42),
+        ]);
+
+        $this->assertDecisionPeriodTypes([
+            '2026-04-11' => DecisionPeriodType::STATUTORY,
+            '2026-04-20' => DecisionPeriodType::STATUTORY,
+            '2026-04-21' => DecisionPeriodType::ADJOURNMENT,
+            '2026-06-01' => DecisionPeriodType::ADJOURNMENT,
+        ], $calendar);
+        $this->assertSame(['2026-03-10', '2026-04-21'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2026-06-01'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testAfspraakEndsOnTheAgreedDate(): void
+    {
+        // Statutory 01-02 to Tuesday 01-07. Agreed on 01-03 that the term runs to Friday 01-17.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 14),
+        ]);
+
+        $this->assertDecisionPeriodTypes([
+            '2025-01-07' => DecisionPeriodType::STATUTORY,
+            '2025-01-08' => DecisionPeriodType::MEETING_SCHEDULED,
+            '2025-01-17' => DecisionPeriodType::MEETING_SCHEDULED,
+        ], $calendar);
+        $this->assertSame(['2025-01-02', '2025-01-08'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-07', '2025-01-17'], $this->lastDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-17'], $this->deadlines($calendar));
+        $this->assertNull($calendar->findDay(CalendarDate::create('2025-01-18')));
+    }
+
+    #[Test]
+    public function testAgreedDateOnASaturdayIsNotMovedByTheAtw(): void
+    {
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 15),
+        ]);
+
+        $this->assertSame([], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-18'], $this->deadlines($calendar));
+        $this->assertNull($calendar->findDay(CalendarDate::create('2025-01-19')));
+    }
+
+    #[Test]
+    public function testVerdagingAfterAnAgreedDateOnASaturdayStartsOnSunday(): void
+    {
+        // The agreed date is Saturday 01-18, so the verdaging takes Sunday 01-19 to Tuesday 01-21.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 15),
+            self::event(PetitionEventType::ADJOURNMENT, '2025-01-06', 3),
+        ]);
+
+        $this->assertSame([], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertDecisionPeriodTypes([
+            '2025-01-18' => DecisionPeriodType::MEETING_SCHEDULED,
+            '2025-01-19' => DecisionPeriodType::ADJOURNMENT,
+            '2025-01-21' => DecisionPeriodType::ADJOURNMENT,
+        ], $calendar);
+        $this->assertSame(['2025-01-21'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testAgreedDateNotAfterTheStatutoryTermChangesNothing(): void
+    {
+        // The statutory term ends on Tuesday 01-07; the agreed date is 01-07 itself.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 4),
+        ]);
+
+        $this->assertDecisionPeriodTypes(['2025-01-07' => DecisionPeriodType::STATUTORY], $calendar);
+        $this->assertSame(['2025-01-07'], $this->deadlines($calendar));
+        $this->assertNull($calendar->findDay(CalendarDate::create('2025-01-08')));
+    }
+
+    #[Test]
+    public function testAgreedDateIsTheDayAfterTheStatutoryTerm(): void
+    {
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 5),
+        ]);
+
+        $this->assertDecisionPeriodTypes(['2025-01-08' => DecisionPeriodType::MEETING_SCHEDULED], $calendar);
+        $this->assertSame(['2025-01-08'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testSuspendedDaysMoveTheAgreedDate(): void
+    {
+        $calendar = new EventCalendar();
+        $calendar->upsertDay(CalendarDate::create('2025-01-08'), ['suspensionType' => SuspensionType::SUSPENSION]);
+
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 7),
+        ], $calendar);
+
+        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-08'))->isBudgetDay);
+        $this->assertDecisionPeriodTypes(['2025-01-08' => DecisionPeriodType::MEETING_SCHEDULED], $calendar);
+        $this->assertSame(['2025-01-02', '2025-01-09'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        // The agreed Friday 01-10 moves one day to Saturday 01-11, and the ATW does not move it further.
+        $this->assertSame(['2025-01-11'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testVerdagingAfterAnAfspraakStartsTheDayAfterTheAgreedDate(): void
+    {
+        // The agreed date is Friday 01-17, so the verdaging takes 01-18 to Monday 01-20.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 14),
+            self::event(PetitionEventType::ADJOURNMENT, '2025-01-10', 3),
+        ]);
+
+        $this->assertDecisionPeriodTypes([
+            '2025-01-17' => DecisionPeriodType::MEETING_SCHEDULED,
+            '2025-01-18' => DecisionPeriodType::ADJOURNMENT,
+            '2025-01-20' => DecisionPeriodType::ADJOURNMENT,
+        ], $calendar);
+        $this->assertSame(['2025-01-02', '2025-01-08', '2025-01-18'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-20'], $this->deadlines($calendar));
     }
 
     #[Test]
@@ -368,98 +503,162 @@ class BeslisPeriodGeneratorTest extends TestCase
     public function testExtendingEventWithoutDurationDoesNotStopLaterOnes(): void
     {
         $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 2),
             self::event(PetitionEventType::ADJOURNMENT, '2025-01-02', null),
-            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 2),
+            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-03', 2),
         ]);
 
         $this->assertDecisionPeriodTypes([
-            '2025-01-02' => DecisionPeriodType::STATUTORY,
-            '2025-01-03' => DecisionPeriodType::MEETING_SCHEDULED,
-            '2025-01-04' => DecisionPeriodType::MEETING_SCHEDULED,
-            '2025-01-05' => DecisionPeriodType::STATUTORY,
-        ], $calendar);
-    }
-
-    #[Test]
-    public function testVerdagingOnTheLastStatutoryDayPausesItsLastDay(): void
-    {
-        // Statutory 01-02 to 01-06, verdaging 01-07 to 01-09, the last statutory day is Friday 01-10.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-07', 3),
-        ]);
-
-        $this->assertDecisionPeriodTypes([
-            '2025-01-06' => DecisionPeriodType::STATUTORY,
-            '2025-01-07' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-09' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-10' => DecisionPeriodType::STATUTORY,
-        ], $calendar);
-        $this->assertSame(['2025-01-10'], $this->deadlines($calendar));
-    }
-
-    #[Test]
-    public function testMeetingScheduledPausesForItsOwnDays(): void
-    {
-        // Agreed on 01-03 that the term runs to Friday 01-17: the event registers the 14 days in
-        // between, 01-03 to 01-16. The statutory term has 5 days left after it, up to Tuesday 01-21.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
-            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-03', 14),
-        ]);
-
-        $this->assertDecisionPeriodTypes([
-            '2025-01-03' => DecisionPeriodType::MEETING_SCHEDULED,
-            '2025-01-16' => DecisionPeriodType::MEETING_SCHEDULED,
-            '2025-01-17' => DecisionPeriodType::STATUTORY,
-        ], $calendar);
-        $this->assertSame(['2025-01-21'], $this->deadlines($calendar));
-    }
-
-    #[Test]
-    public function testOnlyTheLastDayMovesToAWorkingDay(): void
-    {
-        // The committee hearing ends on Sunday 01-05 and the statutory term continues on 01-06 up
-        // to Saturday 01-11, which moves to Monday 01-13.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 7),
-            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-03', 3),
-        ]);
-
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-05'))->isATW);
-        $this->assertTrue($calendar->findDay(CalendarDate::create('2025-01-11'))->isATW);
-        $this->assertSame(['2025-01-13'], $this->deadlines($calendar));
-        $this->assertDecisionPeriodTypes([
+            '2025-01-03' => DecisionPeriodType::STATUTORY,
+            '2025-01-04' => DecisionPeriodType::COMMITTEE_HEARING,
             '2025-01-05' => DecisionPeriodType::COMMITTEE_HEARING,
-            '2025-01-13' => DecisionPeriodType::STATUTORY,
         ], $calendar);
+        $this->assertSame(['2025-01-06'], $this->deadlines($calendar));
+    }
+
+    /**
+     * 2025-01-01 is a Wednesday. A statutory term of 3 days ends on Saturday 01-04.
+     *
+     * @return array<string, array{list<string>, list<string>, string, list<string>, string}>
+     */
+    public static function statutoryLastDayOnANonWorkingDayProvider(): array
+    {
+        return [
+            'a weekend' => [[], ['2025-01-04', '2025-01-05'], '2025-01-06', ['2025-01-07', '2025-01-08'], '2025-01-08'],
+            'a weekend followed by a public holiday' => [
+                ['2025-01-06'],
+                ['2025-01-04', '2025-01-05', '2025-01-06'],
+                '2025-01-07',
+                ['2025-01-08', '2025-01-09'],
+                '2025-01-09',
+            ],
+        ];
+    }
+
+    /**
+     * @param list<string> $holidays
+     * @param list<string> $atwDays
+     * @param list<string> $verdagingDays
+     */
+    #[Test]
+    #[DataProvider('statutoryLastDayOnANonWorkingDayProvider')]
+    public function testVerdagingStartsAfterTheNextWorkingDay(
+        array $holidays,
+        array $atwDays,
+        string $statutoryLastDay,
+        array $verdagingDays,
+        string $deadline,
+    ): void {
+        FakeLegalTermDeadlineCalculator::bind($this->app, $holidays);
+
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
+            self::event(PetitionEventType::ADJOURNMENT, '2025-01-03', 2),
+        ]);
+
+        $this->assertSame($atwDays, $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertDecisionPeriodTypes([
+            ...array_fill_keys([...$atwDays, $statutoryLastDay], DecisionPeriodType::STATUTORY),
+            ...array_fill_keys($verdagingDays, DecisionPeriodType::ADJOURNMENT),
+        ], $calendar);
+        $this->assertSame(['2025-01-02', $verdagingDays[0]], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame([$statutoryLastDay, $deadline], $this->lastDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame([$deadline], $this->deadlines($calendar));
     }
 
     #[Test]
-    public function testExtendingEventsPauseTheTermInTheOrderTheyHappened(): void
+    public function testHerzieningBobExtensionStartsRightAfterTheStatutoryLastDay(): void
     {
-        // Verdaging 01-03 to 01-05, the committee hearing registered during it follows on 01-06 and
-        // 01-07, the agreement takes 01-09. The statutory days are 01-02, 01-08 and 01-10 to 01-13.
+        // The statutory term ends on Saturday 01-04 and does not move, so the verdaging takes 01-05 and 01-06.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_REVISED_DECISION, '2025-01-01', 3),
+            self::event(PetitionEventType::ADJOURNMENT, '2025-01-03', 2),
+        ]);
+
+        $this->assertSame([], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertDecisionPeriodTypes([
+            '2025-01-04' => DecisionPeriodType::STATUTORY,
+            '2025-01-05' => DecisionPeriodType::ADJOURNMENT,
+            '2025-01-06' => DecisionPeriodType::ADJOURNMENT,
+        ], $calendar);
+        $this->assertSame(['2025-01-06'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testTheLastDayOfAnExtensionMovesToAWorkingDay(): void
+    {
+        // The statutory term ends on Friday 01-03; the committee hearing takes Saturday 01-04, which moves to Monday 01-06.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 2),
+            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-02', 1),
+        ]);
+
+        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-03'))->isATW);
+        $this->assertSame(['2025-01-04', '2025-01-05'], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertDecisionPeriodTypes([
+            '2025-01-04' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2025-01-06' => DecisionPeriodType::COMMITTEE_HEARING,
+        ], $calendar);
+        $this->assertSame(['2025-01-06'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testCommissiezittingRegisteredAfterAVerdagingStillFollowsTheStatutoryTermArt710Lid1Awb(): void
+    {
+        // Statutory 01-02 to Tuesday 01-07, the committee hearing 01-08 and Thursday 01-09. The
+        // verdaging follows on 01-10 to Sunday 01-12, which moves to Monday 01-13.
         $calendar = $this->generateCalendar([
             self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
-            self::event(PetitionEventType::MEETING_SCHEDULED, '2025-01-09', 1),
-            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-04', 2),
+            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-09', 2),
             self::event(PetitionEventType::ADJOURNMENT, '2025-01-03', 3),
         ]);
 
         $this->assertDecisionPeriodTypes([
-            '2025-01-02' => DecisionPeriodType::STATUTORY,
-            '2025-01-03' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-05' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-06' => DecisionPeriodType::COMMITTEE_HEARING,
-            '2025-01-07' => DecisionPeriodType::COMMITTEE_HEARING,
-            '2025-01-08' => DecisionPeriodType::STATUTORY,
-            '2025-01-09' => DecisionPeriodType::MEETING_SCHEDULED,
-            '2025-01-10' => DecisionPeriodType::STATUTORY,
-            '2025-01-13' => DecisionPeriodType::STATUTORY,
+            '2025-01-07' => DecisionPeriodType::STATUTORY,
+            '2025-01-08' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2025-01-09' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2025-01-10' => DecisionPeriodType::ADJOURNMENT,
+            '2025-01-13' => DecisionPeriodType::ADJOURNMENT,
+        ], $calendar);
+        $this->assertSame(['2025-01-02', '2025-01-08', '2025-01-10'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertSame(['2025-01-13'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testCommissiezittingRegisteredAfterTheStatutoryTermStillExtendsItArt710Lid1Awb(): void
+    {
+        // Statutory 01-02 to Tuesday 01-07, the committee hearing registered on 01-10 takes 01-08 to Monday 01-13.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 6),
+            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-10', 6),
+        ]);
+
+        $this->assertDecisionPeriodTypes([
+            '2025-01-08' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2025-01-13' => DecisionPeriodType::COMMITTEE_HEARING,
         ], $calendar);
         $this->assertSame(['2025-01-13'], $this->deadlines($calendar));
+    }
+
+    #[Test]
+    public function testCommissiezittingMakesTwelveWeeksWithoutAtwAfterSixWeeksArt710Lid1Awb(): void
+    {
+        FakeLegalTermDeadlineCalculator::bind($this->app, ['2026-04-27']);
+
+        // Six weeks end on Koningsdag, Monday 2026-04-27. Twelve weeks run on without a stop and end
+        // on Monday 2026-06-08, not on Tuesday 06-09.
+        $calendar = $this->generateCalendar([
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2026-03-16', 42),
+            self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2026-04-01', 42),
+        ]);
+
+        $this->assertSame([], $this->atwDates($calendar, TermType::DECISION_PERIOD));
+        $this->assertDecisionPeriodTypes([
+            '2026-04-27' => DecisionPeriodType::STATUTORY,
+            '2026-04-28' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2026-06-08' => DecisionPeriodType::COMMITTEE_HEARING,
+        ], $calendar);
+        $this->assertSame(['2026-06-08'], $this->deadlines($calendar));
     }
 
     #[Test]
@@ -470,42 +669,29 @@ class BeslisPeriodGeneratorTest extends TestCase
         $calendar->upsertDay(CalendarDate::create('2025-01-05'), ['suspensionType' => SuspensionType::SUSPENSION]);
         $calendar->upsertDay(CalendarDate::create('2025-01-07'), ['isUnspecifiedAdjournment' => true]);
 
-        // The verdaging days are 01-03 and 01-06, the statutory days 01-02, 01-08 and 01-09.
+        // The statutory days are 01-02 and 01-03, the verdaging days 01-06, 01-08 and 01-09.
         $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-03', 2),
+            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 2),
+            self::event(PetitionEventType::ADJOURNMENT, '2025-01-02', 3),
         ], $calendar);
 
         $this->assertSame(['2025-01-09'], $this->deadlines($calendar));
         $this->assertSame(2, $calendar->totalDaysSuspended);
         $this->assertDecisionPeriodTypes([
+            '2025-01-03' => DecisionPeriodType::STATUTORY,
             '2025-01-04' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-06' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-07' => DecisionPeriodType::STATUTORY,
-            '2025-01-08' => DecisionPeriodType::STATUTORY,
+            '2025-01-07' => DecisionPeriodType::ADJOURNMENT,
+            '2025-01-09' => DecisionPeriodType::ADJOURNMENT,
         ], $calendar);
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-04'))->isBudgetDay);
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-07'))->isBudgetDay);
+        $this->assertSame(
+            ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-08', '2025-01-09'],
+            $this->budgetDates($calendar, TermType::DECISION_PERIOD),
+        );
+        $this->assertSame(['2025-01-02', '2025-01-06'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
     }
 
     #[Test]
-    public function testVerdagingStartingOnASuspendedDayStartsItsBudgetAfterIt(): void
-    {
-        $calendar = new EventCalendar();
-        $calendar->upsertDay(CalendarDate::create('2025-01-03'), ['suspensionType' => SuspensionType::SUSPENSION]);
-
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 2),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-03', 2),
-        ], $calendar);
-
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-03'))->isFirstDayOfBudget);
-        $this->assertTrue($calendar->findDay(CalendarDate::create('2025-01-04'))->isFirstDayOfBudget);
-        $this->assertSame(['2025-01-06'], $this->deadlines($calendar));
-    }
-
-    #[Test]
-    public function testExtendingEventInTheObjectionPeriodStartsAfterIt(): void
+    public function testExtendingEventInTheObjectionPeriodStartsAfterTheStatutoryTerm(): void
     {
         $calendar = new EventCalendar();
         foreach (range(1, 5) as $day) {
@@ -514,7 +700,7 @@ class BeslisPeriodGeneratorTest extends TestCase
             ]);
         }
 
-        // The committee hearing takes 01-06 and 01-07, the statutory term runs from 01-08 to Friday 01-10.
+        // The statutory term runs from 01-06 to 01-08, the committee hearing takes 01-09 and Friday 01-10.
         $calendar = $this->generateCalendar([
             self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
             self::event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2025-01-04', 2),
@@ -522,80 +708,12 @@ class BeslisPeriodGeneratorTest extends TestCase
 
         $this->assertSame(TermType::OBJECTION_PERIOD->value, $calendar->findDay(CalendarDate::create('2025-01-05'))->applicableTerm);
         $this->assertDecisionPeriodTypes([
-            '2025-01-06' => DecisionPeriodType::COMMITTEE_HEARING,
-            '2025-01-07' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2025-01-06' => DecisionPeriodType::STATUTORY,
             '2025-01-08' => DecisionPeriodType::STATUTORY,
+            '2025-01-09' => DecisionPeriodType::COMMITTEE_HEARING,
+            '2025-01-10' => DecisionPeriodType::COMMITTEE_HEARING,
         ], $calendar);
         $this->assertSame(['2025-01-10'], $this->deadlines($calendar));
-    }
-
-    #[Test]
-    public function testVerdagingAfterTheStatutoryTermSetsTheLastDay(): void
-    {
-        // Registered before a verdaging had to fall inside the statutory term, which ended on 01-04.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-10', 2),
-        ]);
-
-        $this->assertSame(['2025-01-13'], $this->deadlines($calendar));
-        $this->assertDecisionPeriodTypes(['2025-01-13' => DecisionPeriodType::ADJOURNMENT], $calendar);
-        $this->assertNull($calendar->findDay(CalendarDate::create('2025-01-07')));
-    }
-
-    #[Test]
-    public function testVerdagingOnTheMovedLastStatutoryDayKeepsTheDaysBeforeIt(): void
-    {
-        // The statutory term ends on Saturday 01-04, which moves to Monday 01-06. A verdaging on
-        // that Monday takes 01-06 and 01-07; the weekend in between stays part of the statutory term.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-06', 2),
-        ]);
-
-        $this->assertDecisionPeriodTypes([
-            '2025-01-04' => DecisionPeriodType::STATUTORY,
-            '2025-01-05' => DecisionPeriodType::STATUTORY,
-            '2025-01-06' => DecisionPeriodType::ADJOURNMENT,
-            '2025-01-07' => DecisionPeriodType::ADJOURNMENT,
-        ], $calendar);
-        $this->assertTrue($calendar->findDay(CalendarDate::create('2025-01-04'))->isATW);
-        $this->assertTrue($calendar->findDay(CalendarDate::create('2025-01-05'))->isATW);
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-05'))->isBudgetDay);
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-06'))->isATW);
-        $this->assertSame(['2025-01-07'], $this->deadlines($calendar));
-        // The weekend days kept in the statutory term start or end nothing.
-        $this->assertSame(['2025-01-02', '2025-01-06'], $this->firstDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
-        $this->assertSame(['2025-01-04', '2025-01-07'], $this->lastDayOfBudgetDates($calendar, TermType::DECISION_PERIOD));
-    }
-
-    #[Test]
-    public function testVerdagingInsideTheMovedLastStatutoryDaysKeepsItsOwnDays(): void
-    {
-        // The statutory term ends on Saturday 01-04; the verdaging on Sunday 01-05 takes 01-05 and 01-06.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 3),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-05', 2),
-        ]);
-
-        $this->assertTrue($calendar->findDay(CalendarDate::create('2025-01-04'))->isATW);
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-05'))->isATW);
-        $this->assertDecisionPeriodTypes(['2025-01-05' => DecisionPeriodType::ADJOURNMENT], $calendar);
-        $this->assertSame(['2025-01-06'], $this->deadlines($calendar));
-    }
-
-    #[Test]
-    public function testVerdagingAfterAStatutoryTermEndingOnAWorkingDayAddsNoDaysBeforeIt(): void
-    {
-        // Registered before a verdaging had to fall inside the statutory term, which ended on Friday 01-03.
-        $calendar = $this->generateCalendar([
-            self::event(PetitionEventType::RECEIPT_OF_OBJECTION, '2025-01-01', 2),
-            self::event(PetitionEventType::ADJOURNMENT, '2025-01-08', 1),
-        ]);
-
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2025-01-03'))->isATW);
-        $this->assertNull($calendar->findDay(CalendarDate::create('2025-01-04')));
-        $this->assertSame(['2025-01-08'], $this->deadlines($calendar));
     }
 
     /**

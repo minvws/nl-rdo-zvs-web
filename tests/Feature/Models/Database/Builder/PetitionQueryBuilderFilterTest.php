@@ -26,6 +26,7 @@ use App\Models\PolicyDepartment;
 use App\Models\Tag;
 use App\Models\Team;
 use App\Models\User;
+use App\Services\Petition\PetitionParticularityCollector;
 use App\ValueObjects\CalendarDate;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\Test;
@@ -307,7 +308,7 @@ class PetitionQueryBuilderFilterTest extends FeatureTestCase
         $this->assertParticularityFilterMatches($department, 'Opschorting', $filterPetition);
     }
 
-    public function testParticularitiesFilterAanhoudingMatchesSpecifiedAdjournmentEvent(): void
+    public function testParticularitiesFilterSpecifiedAdjournmentMatchesSpecifiedAdjournmentEvent(): void
     {
         $department = Department::factory()->create();
 
@@ -323,10 +324,10 @@ class PetitionQueryBuilderFilterTest extends FeatureTestCase
 
         Petition::factory()->recycle($department)->create();
 
-        $this->assertParticularityFilterMatches($department, 'Aanhouding', $filterPetition);
+        $this->assertParticularityFilterMatches($department, PetitionParticularityCollector::LABEL_SPECIFIED_ADJOURNMENT, $filterPetition);
     }
 
-    public function testParticularitiesFilterAanhoudingMatchesOpenUnspecifiedAdjournment(): void
+    public function testParticularitiesFilterUnspecifiedAdjournmentMatchesOpenUnspecifiedAdjournment(): void
     {
         $department = Department::factory()->create();
 
@@ -346,7 +347,86 @@ class PetitionQueryBuilderFilterTest extends FeatureTestCase
             ->withType(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END)
             ->create(['date' => CalendarDate::today()->subDay()]);
 
-        $this->assertParticularityFilterMatches($department, 'Aanhouding', $filterPetition);
+        $this->assertParticularityFilterMatches(
+            $department,
+            PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT,
+            $filterPetition,
+        );
+    }
+
+    public function testParticularitiesFilterSpecifiedAdjournmentMatchesSpecifiedAdjournmentTerm(): void
+    {
+        $department = Department::factory()->create();
+
+        $filterPetition = Petition::factory()->recycle($department)->create();
+        $filterPetition->petitionTerms()->create([
+            'id' => $this->faker->uuid(),
+            'type' => TermType::SPECIFIED_ADJOURNMENT,
+            'start_date' => CalendarDate::today(),
+            'duration_in_days' => $this->faker->numberBetween(1, 100),
+            'penalty_amount_in_euros' => $this->faker->numberBetween(1, 100),
+        ]);
+
+        $unspecifiedPetition = Petition::factory()->recycle($department)->create();
+        $unspecifiedPetition->petitionTerms()->create([
+            'id' => $this->faker->uuid(),
+            'type' => TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_EVENT,
+            'start_date' => CalendarDate::today(),
+            'duration_in_days' => $this->faker->numberBetween(1, 100),
+            'penalty_amount_in_euros' => $this->faker->numberBetween(1, 100),
+        ]);
+
+        $this->assertParticularityFilterMatches($department, PetitionParticularityCollector::LABEL_SPECIFIED_ADJOURNMENT, $filterPetition);
+    }
+
+    public function testParticularitiesFilterUnspecifiedAdjournmentMatchesUnspecifiedAdjournmentTerm(): void
+    {
+        $department = Department::factory()->create();
+
+        $filterPetition = Petition::factory()->recycle($department)->create();
+        $filterPetition->petitionTerms()->create([
+            'id' => $this->faker->uuid(),
+            'type' => TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_WITHDRAWAL,
+            'start_date' => CalendarDate::today(),
+            'duration_in_days' => $this->faker->numberBetween(1, 100),
+            'penalty_amount_in_euros' => $this->faker->numberBetween(1, 100),
+        ]);
+
+        $specifiedPetition = Petition::factory()->recycle($department)->create();
+        $specifiedPetition->petitionTerms()->create([
+            'id' => $this->faker->uuid(),
+            'type' => TermType::SPECIFIED_ADJOURNMENT,
+            'start_date' => CalendarDate::today(),
+            'duration_in_days' => $this->faker->numberBetween(1, 100),
+            'penalty_amount_in_euros' => $this->faker->numberBetween(1, 100),
+        ]);
+
+        $this->assertParticularityFilterMatches(
+            $department,
+            PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT,
+            $filterPetition,
+        );
+    }
+
+    public function testParticularitiesFilterUnspecifiedAdjournmentMatchesFutureDraftTerm(): void
+    {
+        $department = Department::factory()->create();
+
+        $filterPetition = Petition::factory()->recycle($department)->create();
+        $filterPetition->draftTerm()->create([
+            'id' => $this->faker->uuid(),
+            'start_date' => CalendarDate::today()->addDay(),
+            'days_after_event' => $this->faker->numberBetween(0, 365),
+            'days_after_date_withdrawal' => $this->faker->optional()->numberBetween(0, 365),
+        ]);
+
+        Petition::factory()->recycle($department)->create();
+
+        $this->assertParticularityFilterMatches(
+            $department,
+            PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT,
+            $filterPetition,
+        );
     }
 
     public function testParticularitiesFilterBntMatchesRunningAppealNotTimelyTerm(): void

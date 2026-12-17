@@ -123,6 +123,49 @@ class PetitionTest extends FeatureTestCase
         $this->assertEquals(10, $petition->daysPending);
     }
 
+    public function testLegalTermDaysIsNullWithoutADecisionDeadline(): void
+    {
+        $petition = Petition::factory()->create(['deadline_decision_period' => null]);
+
+        $this->assertNull($petition->legalTermDays());
+    }
+
+    public function testLegalTermDaysCountsUpToTodayWithoutAFinalResult(): void
+    {
+        $petition = Petition::factory()
+            ->create(['deadline_decision_period' => CalendarDate::today()->subDays(10)]);
+        PetitionEvent::factory()
+            ->for($petition)
+            ->withType(PetitionEventType::RECEIPT_OF_OBJECTION)
+            ->create();
+
+        $this->assertEquals(10, $petition->legalTermDays()?->days);
+    }
+
+    public function testLegalTermDaysCountsUpToTheDateOfTheFinalResult(): void
+    {
+        $petition = Petition::factory()
+            ->create(['deadline_decision_period' => CalendarDate::today()->subDays(10)]);
+        PetitionEvent::factory()
+            ->for($petition)
+            ->withType(PetitionEventType::FINAL_RESULT)
+            ->create(['date' => CalendarDate::today()->subDays(7)]);
+
+        $this->assertEquals(3, $petition->legalTermDays()?->days);
+    }
+
+    public function testLegalTermDaysIsNullForAFinalResultWithinTheTerm(): void
+    {
+        $petition = Petition::factory()
+            ->create(['deadline_decision_period' => CalendarDate::today()->subDays(10)]);
+        PetitionEvent::factory()
+            ->for($petition)
+            ->withType(PetitionEventType::FINAL_RESULT)
+            ->create(['date' => CalendarDate::today()->subDays(10)]);
+
+        $this->assertNull($petition->legalTermDays());
+    }
+
     #[Test]
     public function testCreateModelAndSyncDecisionRelation(): void
     {

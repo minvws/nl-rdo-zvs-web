@@ -141,6 +141,27 @@
                         </div>
                     @endif
 
+                    @if ($selectedType->hasCourtRulingReference())
+                        <div class="form-input-group">
+                            <x-input-label
+                                for="court_ruling_reference"
+                                required
+                                :content="__('petition_event.court_ruling_reference')" />
+                            <x-input-error
+                                id="court_ruling_reference-error"
+                                :messages="$errors->get('court_ruling_reference')" />
+                            <input
+                                id="court_ruling_reference"
+                                name="court_ruling_reference"
+                                type="text"
+                                class="form-control @error('court_ruling_reference') input-error @enderror"
+                                aria-describedby="court_ruling_reference-error"
+                                maxlength="255"
+                                value="{{ old('court_ruling_reference', request('court_ruling_reference', '')) }}"
+                                required />
+                        </div>
+                    @endif
+
                     @if ($selectedType->hasHearingForm())
                         <div class="form-input-group">
                             <x-input-label
@@ -239,7 +260,8 @@
                                 name="duration"
                                 aria-describedby="duration-error"
                                 required
-                                value="{{ Form::old('duration', $config['duration'] ?? null) }}" />
+                                :readonly="$selectedType->statutoryDuration() !== null"
+                                value="{{ $selectedType->statutoryDuration() ?? Form::old('duration', $config['duration'] ?? null) }}" />
                         </div>
                     @endif
 

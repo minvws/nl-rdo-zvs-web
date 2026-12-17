@@ -52,7 +52,7 @@ Delete Internal Export
     Click    ${row} >> "Export verwijderen" >> ..
 
     # todo: this takes too long (10s)
-    Run Keyword And Expect Error    *    Select Export Row From Table    "01-06-2025"
+    Run Keyword And Expect Error    *    Select Export Row From Table    "01-01-2000"
 
 Create Rijksdashboard Export For 'Bezwaarprocedure' In Team WJZ
     [Documentation]    Create a Rijksdashboard export for 'Bezwaarprocedure' in Team WJZ.

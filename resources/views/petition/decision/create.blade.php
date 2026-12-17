@@ -26,6 +26,7 @@
                 class="form-control"
                 :hasError="$errors->has('name')"
                 name="name"
+                :value="old('name')"
                 aria-describedby="name-error" />
         </div>
         <div class="form-group">
@@ -40,6 +41,7 @@
                 class="form-control"
                 :hasError="$errors->has('reference')"
                 name="reference"
+                :value="old('reference')"
                 aria-describedby="reference-error" />
         </div>
         <div class="form-group">
@@ -50,7 +52,8 @@
                 id="date"
                 type="date"
                 class="form-control"
-                name="date" />
+                name="date"
+                value="{{ old('date') }}" />
         </div>
         <div class="form-group">
             <x-input-label
@@ -64,6 +67,7 @@
                 class="form-control"
                 :hasError="$errors->has('reviewbatch')"
                 name="reviewbatch"
+                :value="old('reviewbatch')"
                 maxlength="128"
                 aria-describedby="reviewbatch-error" />
         </div>
@@ -79,6 +83,7 @@
                 class="form-control"
                 :hasError="$errors->has('url')"
                 name="url"
+                :value="old('url')"
                 maxlength="1024"
                 aria-describedby="url-error" />
         </div>

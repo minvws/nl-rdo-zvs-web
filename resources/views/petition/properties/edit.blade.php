@@ -125,23 +125,26 @@
                     value="{{ $petition->petitionType->name }}" />
             </div>
 
-            <div>
-                <x-input-label
-                    for="petition-entry-date"
-                    required
-                    :content="__(sprintf('petition.date_of_entry.%s', $petition->petitionType->type->value))" />
-                <x-input-error
-                    id="date_of_entry-error"
-                    :messages="$errors->get('date_of_entry')" />
-                <input
-                    id="petition-entry-date"
-                    :hasError="$errors->has('date_of_entry')"
-                    class="form-control"
-                    type="date"
-                    name="date_of_entry"
-                    step="1"
-                    value="{{ Form::old("date_of_entry", $petition->date_of_entry) }}" />
-            </div>
+            {{-- With term engine v2, the date of entry follows the receipt event and cannot be changed here. --}}
+            @if (!$petition->isTermEngineConverted())
+                <div>
+                    <x-input-label
+                        for="petition-entry-date"
+                        required
+                        :content="__(sprintf('petition.date_of_entry.%s', $petition->petitionType->type->value))" />
+                    <x-input-error
+                        id="date_of_entry-error"
+                        :messages="$errors->get('date_of_entry')" />
+                    <input
+                        id="petition-entry-date"
+                        :hasError="$errors->has('date_of_entry')"
+                        class="form-control"
+                        type="date"
+                        name="date_of_entry"
+                        step="1"
+                        value="{{ Form::old("date_of_entry", $petition->date_of_entry) }}" />
+                </div>
+            @endif
 
             @if ($petitionTypeConfiguration["date_appealed_decision"] !== OptionalFormFieldSetting::EXCLUDED)
                 <div>

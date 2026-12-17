@@ -18,6 +18,7 @@ use Illuminate\Support\Collection;
 class ObjectionPeriodGenerator implements PeriodGeneratorInterface
 {
     private int $daysAdded = 0;
+
     private bool $firstDaySet = false;
 
     public function __construct(

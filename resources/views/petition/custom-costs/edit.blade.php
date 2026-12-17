@@ -60,14 +60,14 @@
                             aria-describedby="amount-required"
                             name="custom_costs[{{ $index }}][custom_cost_amount_in_euros]"
                             value="{{
-                                number_format(
-                                    old(
-                                        "custom_costs.{$index}.custom_cost_amount_in_euros",
+                                old(
+                                    "custom_costs.{$index}.custom_cost_amount_in_euros",
+                                    number_format(
                                         $petition->customCosts->firstWhere("custom_cost_type", $costType)?->amountInEuros ?? 0,
+                                        2,
+                                        ".",
+                                        "",
                                     ),
-                                    2,
-                                    ".",
-                                    "",
                                 )
                             }}" />
                     </div>

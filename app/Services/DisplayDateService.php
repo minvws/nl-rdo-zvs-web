@@ -12,9 +12,13 @@ readonly class DisplayDateService
 {
     // format: https://momentjs.com/docs/#/parsing/string-format/
     private const string DATE_FORMAT = 'DD-MM-YYYY';
+
     private const string DATETIME_FORMAT = 'DD-MM-YYYY HH:mm';
+
     private const string SENTENCE_FORMAT_DATE = 'D MMMM YYYY';
+
     private const string SENTENCE_FORMAT_DATETIME = 'D MMMM YYYY [om] HH:mm';
+
     private const string TIME_FORMAT = 'HH:mm';
 
     public function __construct(

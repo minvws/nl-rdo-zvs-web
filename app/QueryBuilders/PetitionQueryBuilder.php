@@ -140,7 +140,8 @@ class PetitionQueryBuilder extends Builder
         return [
             $this->noticeOfDefaultParticularityLabelQuery(),
             $this->suspensionParticularityLabelQuery($today),
-            $this->adjournmentParticularityLabelQuery($today),
+            $this->specifiedAdjournmentParticularityLabelQuery($today),
+            $this->unspecifiedAdjournmentParticularityLabelQuery($today),
             $this->appealNotTimelyParticularityLabelQuery($today),
             $this->receiptAppealNotTimelyParticularityLabelQuery(),
             $this->adjournmentLetterParticularityLabelQuery(),
@@ -269,24 +270,39 @@ class PetitionQueryBuilder extends Builder
             ->whereDate('end_date', '>=', $today->toDateString());
     }
 
-    private function adjournmentParticularityLabelQuery(CalendarDate $today): QueryBuilder
+    private function specifiedAdjournmentParticularityLabelQuery(CalendarDate $today): QueryBuilder
     {
         return DB::query()
-            ->selectRaw('? as label', [PetitionParticularityCollector::LABEL_ADJOURNMENT])
+            ->selectRaw('? as label', [PetitionParticularityCollector::LABEL_SPECIFIED_ADJOURNMENT])
             ->where(static function (QueryBuilder $query) use ($today): void {
                 $query->whereExists(
                     self::activeSuspensionLetterEventQuery([SuspensionType::SPECIFIED_ADJOURNMENT], $today),
                 )
-                    ->orWhere(static function (QueryBuilder $query): void {
-                        $query->whereExists(
-                            self::petitionEventOfTypeQuery(PetitionEventType::UNSPECIFIED_ADJOURNMENT),
-                        )->whereNotExists(
-                            self::petitionEventOfTypeQuery(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END),
-                        );
-                    })
                     ->orWhere(static function (QueryBuilder $query) use ($today): void {
                         $query->whereNotExists(self::anyPetitionEventQuery())
-                            ->whereExists(self::adjournmentTermQuery($today));
+                            ->whereExists(self::adjournmentTermQuery($today, [TermType::SPECIFIED_ADJOURNMENT]));
+                    });
+            });
+    }
+
+    private function unspecifiedAdjournmentParticularityLabelQuery(CalendarDate $today): QueryBuilder
+    {
+        return DB::query()
+            ->selectRaw('? as label', [PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT])
+            ->where(static function (QueryBuilder $query) use ($today): void {
+                $query->where(static function (QueryBuilder $query): void {
+                    $query->whereExists(
+                        self::petitionEventOfTypeQuery(PetitionEventType::UNSPECIFIED_ADJOURNMENT),
+                    )->whereNotExists(
+                        self::petitionEventOfTypeQuery(PetitionEventType::UNSPECIFIED_ADJOURNMENT_END),
+                    );
+                })
+                    ->orWhere(static function (QueryBuilder $query) use ($today): void {
+                        $query->whereNotExists(self::anyPetitionEventQuery())
+                            ->whereExists(self::adjournmentTermQuery($today, [
+                                TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_EVENT,
+                                TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_WITHDRAWAL,
+                            ]));
                     })
                     ->orWhereExists(self::adjournmentDraftTermQuery($today));
             });
@@ -326,17 +342,16 @@ class PetitionQueryBuilder extends Builder
         return self::anyPetitionEventQuery()->where('petition_events.type', $type->value);
     }
 
-    private static function adjournmentTermQuery(CalendarDate $today): QueryBuilder
+    /**
+     * @param array<TermType> $types
+     */
+    private static function adjournmentTermQuery(CalendarDate $today, array $types): QueryBuilder
     {
         return DB::query()
             ->from('petition_terms')
             ->selectRaw('1')
             ->whereColumn('petition_terms.petition_id', 'petitions.id')
-            ->whereIn('type', [
-                TermType::SPECIFIED_ADJOURNMENT->value,
-                TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_EVENT->value,
-                TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_WITHDRAWAL->value,
-            ])
+            ->whereIn('type', array_map(static fn(TermType $type): string => $type->value, $types))
             ->whereDate('start_date', '<=', $today->toDateString())
             ->whereDate('end_date', '>=', $today->toDateString());
     }

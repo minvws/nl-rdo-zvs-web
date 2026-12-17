@@ -30,6 +30,12 @@ Na iedere deployment moeten:
 
 ## Changelog per Tag:
 
+### DEVELOP
+
+### v1.31.0
+
+- Verwerk migraties in `database/sql` v0.0.56
+
 ### v1.30.0
 
 - Verwerk migraties in `database/sql` v0.0.55

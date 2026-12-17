@@ -10,6 +10,7 @@ use App\Enums\ContactRole;
 use App\Enums\PetitionEventType;
 use App\Enums\PetitionVariant;
 use App\Enums\ProcessingStepStatus;
+use App\Enums\ResultType;
 use App\Enums\RouteName;
 use App\Enums\TermType;
 use App\Enums\TimelineFilterGroup;
@@ -211,6 +212,51 @@ class PetitionShowControllerTest extends FeatureTestCase
             ->assertOk()
             ->assertViewIs('petition.show')
             ->assertSee(__('term.overview'));
+    }
+
+    public function testShowDisplaysTheClosingDateUnderThePetitionNumber(): void
+    {
+        $department = Department::factory()->create();
+        $petitionType = PetitionType::factory()->recycle($department)->create(['type' => PetitionVariant::BEZWAAR]);
+        $petition = Petition::factory()->recycle($department)->recycle($petitionType)->create();
+        PetitionEvent::factory()
+            ->for($petition)
+            ->withType(PetitionEventType::FINAL_RESULT)
+            ->create([
+                'date' => CalendarDate::create('2026-03-12'),
+                'result_type' => ResultType::FINAL_DECISION,
+            ]);
+
+        $authUser = User::factory()->withPermissions(Permission::PETITION_READ)->fullyVerified()->create();
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::DEPARTMENTS_PETITIONS_SHOW, [
+                'department' => $department,
+                'petition' => $petition->id,
+            ])
+            ->assertOk()
+            ->assertSeeInOrder([
+                $petition->number,
+                'Datum afhandeling: 12-03-2026',
+                __('term.objection_events_calendar'),
+            ]);
+    }
+
+    public function testShowLeavesOutTheClosingDateWithoutTheTermEngine(): void
+    {
+        $department = Department::factory()->create();
+        $petitionType = PetitionType::factory()->recycle($department)->create(['type' => PetitionVariant::BEZWAAR]);
+        $petition = Petition::factory()->recycle($department)->recycle($petitionType)->create();
+        PetitionTerm::factory()->recycle($petition)->create(['type' => TermType::FIRST->value]);
+
+        $authUser = User::factory()->withPermissions(Permission::PETITION_READ)->fullyVerified()->create();
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::DEPARTMENTS_PETITIONS_SHOW, [
+                'department' => $department,
+                'petition' => $petition->id,
+            ])
+            ->assertOk()
+            ->assertSee(__('term.overview'))
+            ->assertDontSee('Datum afhandeling:');
     }
 
     public function testShowDisplaysPenaltyPeriodEndDateInSidebar(): void

@@ -16,6 +16,8 @@ return [
     'adjournment_end_reason' => 'Reden',
     'reasoning' => 'Reden',
     'reasoning_textarea' => 'Toelichting',
+    'court_ruling_reference' => 'Kenmerk rechterlijke uitspraak',
+    'ruling_reference' => 'Kenmerk',
     'result_type_optgroup_with' => 'Met besluit',
     'result_type_optgroup_without' => 'Zonder besluit',
 

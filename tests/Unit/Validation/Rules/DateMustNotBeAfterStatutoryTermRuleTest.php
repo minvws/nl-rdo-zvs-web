@@ -75,6 +75,19 @@ class DateMustNotBeAfterStatutoryTermRuleTest extends TestCase
     }
 
     #[Test]
+    public function testCountsTheDaysOfACommissiezittingAsStatutory(): void
+    {
+        // The commissiezitting makes the statutory term run on to Thursday 2026-05-14.
+        $state = $this->state([
+            $this->event(PetitionEventType::RECEIPT_OF_OBJECTION, '2026-04-01', 29),
+            $this->event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2026-04-10', 14),
+        ]);
+
+        $this->assertNull($this->validateOn('2026-05-14', $state));
+        $this->assertNotNull($this->validateOn('2026-05-15', $state));
+    }
+
+    #[Test]
     public function testPassesWithoutAStatutoryTerm(): void
     {
         $this->assertNull($this->validateOn('2026-05-01', $this->state([])));

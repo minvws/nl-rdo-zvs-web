@@ -108,6 +108,16 @@ class AddPetitionEventRequest extends FormRequest
                     return [Rule::enum($reasoningSelectEnumClass)];
                 }),
             ],
+            'court_ruling_reference' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::requiredIf(function (): bool {
+                    $type = $this->enum('type', PetitionEventType::class);
+
+                    return $type instanceof PetitionEventType && $type->hasCourtRulingReference();
+                }),
+            ],
             'penalties' => ['sometimes', 'array', 'min:1'],
             'penalties.*.amount' => [
                 'nullable',
@@ -153,10 +163,14 @@ class AddPetitionEventRequest extends FormRequest
         $dateInput = $this->input('date');
         $eventDate = CalendarDate::create($dateInput);
 
-        $durationInput = $this->resolveDuration($type, $eventDate);
+        $durationInput = $type->statutoryDuration() ?? $this->resolveDuration($type, $eventDate);
 
         $withdrawalDuration = $type->hasWithdrawalDuration() && $this->filled('withdrawal_duration')
             ? $this->integer('withdrawal_duration')
+            : null;
+
+        $courtRulingReference = $type->hasCourtRulingReference() && $this->filled('court_ruling_reference')
+            ? $this->string('court_ruling_reference')->trim()->toString()
             : null;
 
         return new PetitionEventData(
@@ -170,6 +184,7 @@ class AddPetitionEventRequest extends FormRequest
             hearingForm: $hearingForm,
             reasoning: $reasoning,
             withdrawalDuration: $withdrawalDuration,
+            courtRulingReference: $courtRulingReference,
         );
     }
 
@@ -227,6 +242,7 @@ class AddPetitionEventRequest extends FormRequest
             'result_type' => 'result type',
             'hearing_form' => 'hearing form',
             'reasoning' => 'toelichting',
+            'court_ruling_reference' => 'kenmerk rechterlijke uitspraak',
             'penalties.*.amount' => 'penalty amount',
             'penalties.*.duration' => 'penalty duration',
         ];

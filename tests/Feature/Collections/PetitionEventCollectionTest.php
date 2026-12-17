@@ -67,6 +67,29 @@ class PetitionEventCollectionTest extends FeatureTestCase
         $this->assertNull($petition->petitionEvents->finalResultWithoutDecision());
     }
 
+    public function testReceiptReturnsTheReceiptEvent(): void
+    {
+        $petition = Petition::factory()->create();
+        PetitionEvent::factory()
+            ->for($petition)
+            ->forEachSequence(
+                ['type' => PetitionEventType::PRIMARY_DECISION],
+                ['type' => PetitionEventType::RECEIPT_OF_OBJECTION],
+                ['type' => PetitionEventType::LETTER_OF_SUSPENSION_SENT],
+                ['type' => PetitionEventType::FINAL_RESULT, 'result_type' => ResultType::WITHDRAWN],
+            )
+            ->create();
+
+        $this->assertSame(PetitionEventType::RECEIPT_OF_OBJECTION, $petition->petitionEvents->receipt()?->type);
+    }
+
+    public function testReceiptWithoutReceiptEvent(): void
+    {
+        $petition = $this->createPetitionWithFinalResult(ResultType::WITHDRAWN);
+
+        $this->assertNull($petition->petitionEvents->receipt());
+    }
+
     private function createPetitionWithFinalResult(ResultType $resultType): Petition
     {
         $petition = Petition::factory()->create();

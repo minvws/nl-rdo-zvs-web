@@ -49,8 +49,8 @@ final class FixDuplicateReferencesCommand extends Command
 
         try {
             $this->persistUpdates($toUpdate);
-        } catch (Throwable $e) {
-            $this->reportFailure($toUpdate, $e);
+        } catch (Throwable $throwable) {
+            $this->reportFailure($toUpdate, $throwable);
 
             return Command::FAILURE;
         }

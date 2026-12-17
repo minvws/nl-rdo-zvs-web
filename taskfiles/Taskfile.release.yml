@@ -3,12 +3,25 @@ version: '3.48.0'
 
   # ─────────────────────────────────────────────
   # Release automation
-  # Gebruik: task release VERSION=v1.2.3 DB_VERSION=v0.0.15
+  # Gebruik: task release VERSION=v1.2.3
+  # De database-versie wordt altijd automatisch bepaald: zijn er SQL-bestanden in
+  # database/sql/develop/, dan is een bump nodig en wordt de patch-versie van
+  # .db_requirements met 1 verhoogd (bv. v0.0.55 -> v0.0.56); zo niet, dan blijft
+  # de database ongemoeid.
   # ─────────────────────────────────────────────
 
 tasks:
   release:
-    desc: "Grotendeels het releaseproces automatiseren. Gebruik: task release VERSION=v1.2.3 DB_VERSION=v0.0.15"
+    desc: "Grotendeels het releaseproces automatiseren. Gebruik: task release VERSION=v1.2.3"
+    vars:
+      DB_VERSION:
+        sh: |
+          if [ -n "$(find database/sql/develop -maxdepth 1 -name '*.sql' -type f 2>/dev/null)" ]; then
+            CURRENT=$(cat .db_requirements)
+            PREFIX=$(echo "$CURRENT" | sed -E 's/^(v[0-9]+\.[0-9]+)\.[0-9]+$/\1/')
+            PATCH=$(echo "$CURRENT" | sed -E 's/^v[0-9]+\.[0-9]+\.([0-9]+)$/\1/')
+            echo "${PREFIX}.$((PATCH + 1))"
+          fi
     cmds:
       - task: release:validate
         vars: {VERSION: "{{.VERSION}}", DB_VERSION: "{{.DB_VERSION}}"}
@@ -30,11 +43,7 @@ tasks:
     cmds:
       - |
         if [ -z "{{.VERSION}}" ]; then
-          echo "ERROR: VERSION argument is vereist. Gebruik: task release VERSION=v1.2.3 DB_VERSION=v0.0.15"
-          exit 1
-        fi
-        if [ -z "{{.DB_VERSION}}" ]; then
-          echo "ERROR: DB_VERSION argument is vereist. Gebruik: task release VERSION=v1.2.3 DB_VERSION=v0.0.15"
+          echo "ERROR: VERSION argument is vereist. Gebruik: task release VERSION=v1.2.3"
           exit 1
         fi
         BRANCH=$(git rev-parse --abbrev-ref HEAD)
@@ -46,7 +55,11 @@ tasks:
           echo "ERROR: Working tree is niet schoon. Commit of stash alle wijzigingen eerst."
           exit 1
         fi
-        echo "Validatie geslaagd: VERSION={{.VERSION}}, DB_VERSION={{.DB_VERSION}}"
+        if [ -n "{{.DB_VERSION}}" ]; then
+          echo "Validatie geslaagd: VERSION={{.VERSION}}, DB_VERSION={{.DB_VERSION}} (database-bump nodig)"
+        else
+          echo "Validatie geslaagd: VERSION={{.VERSION}} (geen database-bump nodig, geen SQL-bestanden in develop/ gevonden)"
+        fi
 
   release:branch:
     desc: Maak release branch aan vanuit develop
@@ -69,7 +82,7 @@ tasks:
         DEVELOP_DIR="database/sql/develop"
         TARGET_DIR="database/sql/{{.DB_VERSION}}"
 
-        DEVELOP_FILES=$(find "$DEVELOP_DIR" -maxdepth 1 -name "*.sql" -type f | sort)
+        DEVELOP_FILES=$(find "$DEVELOP_DIR" -maxdepth 1 -name "*.sql" -type f 2>/dev/null | sort)
         if [ -z "$DEVELOP_FILES" ]; then
           echo "Geen SQL-bestanden in develop/ gevonden, stap overgeslagen."
           exit 0
@@ -114,8 +127,16 @@ tasks:
           exit 0
         fi
 
+        if ! grep -q "^### DEVELOP" HOSTING_CHANGELOG.md; then
+          echo "ERROR: '### DEVELOP' niet gevonden in HOSTING_CHANGELOG.md, entry niet toegevoegd."
+          exit 1
+        fi
+
         # Bepaal of er SQL-bestanden zijn voor de nieuwe DB-versie
-        SQL_COUNT=$(find "database/sql/{{.DB_VERSION}}" -name "*.sql" -type f 2>/dev/null | wc -l | tr -d ' ')
+        SQL_COUNT=0
+        if [ -n "{{.DB_VERSION}}" ]; then
+          SQL_COUNT=$(find "database/sql/{{.DB_VERSION}}" -name "*.sql" -type f 2>/dev/null | wc -l | tr -d ' ')
+        fi
 
         # Haal DEVELOP items op in een tijdelijk bestand
         DEVELOP_ITEMS_FILE=$(mktemp)
@@ -129,6 +150,8 @@ tasks:
           -v items_file="$DEVELOP_ITEMS_FILE" \
         '
           /^### DEVELOP/ && !inserted {
+            print
+            print ""
             printf "### %s\n\n", version
             printed=0
             if (sql_count > 0) {
@@ -142,8 +165,6 @@ tasks:
             if (!printed) printf "- Geen bijzonderheden\n"
             printf "\n"
             inserted=1
-            print
-            print ""
             in_develop=1
             next
           }

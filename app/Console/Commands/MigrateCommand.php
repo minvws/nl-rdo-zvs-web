@@ -29,7 +29,9 @@ class MigrateCommand extends IlluminateMigrateCommand
      * That conflict is transient, so retry the affected migration file a few times.
      */
     private const int MAX_CONCURRENCY_RETRIES = 10;
+
     private const string DEVELOP_DIRECTORY = 'develop';
+
     private const string CONCURRENCY_CONFLICT_MESSAGE = 'tuple concurrently updated';
 
     /**

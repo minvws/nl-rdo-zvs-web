@@ -50,8 +50,8 @@ class GenerateApiCredentials extends Command
             $this->line(sprintf("API Secret: %s (Remember to store this securely!)", $apiSecret));
 
             return Command::SUCCESS;
-        } catch (Throwable $e) {
-            $this->error("Error: " . $e->getMessage());
+        } catch (Throwable $throwable) {
+            $this->error("Error: " . $throwable->getMessage());
 
             return Command::FAILURE;
         }

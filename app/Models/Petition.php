@@ -27,6 +27,7 @@ use App\Models\Contracts\TimelineableInterface;
 use App\Policies\PetitionPolicy;
 use App\QueryBuilders\PetitionQueryBuilder;
 use App\ValueObjects\CalendarDate;
+use App\ValueObjects\LegalTermDays;
 use Database\Factories\PetitionFactory;
 use Illuminate\Database\Eloquent\Attributes\CollectedBy;
 use Illuminate\Database\Eloquent\Attributes\Table;
@@ -410,6 +411,23 @@ class Petition extends EloquentModel implements DepartmentAwareInterface, Timeli
         return $this->wasRecentlyCreated
             && $this->petitionType->type !== PetitionVariant::BEROEP
             && (bool) Config::get('app.features.term_engine_v2', false);
+    }
+
+    /**
+     * Counts up to the date of the final result, or up to today while there is none. The days left
+     * within the term no longer matter once there is a final result, so then only the days outside
+     * the term remain.
+     */
+    public function legalTermDays(): ?LegalTermDays
+    {
+        if ($this->deadline_decision_period === null) {
+            return null;
+        }
+
+        $finalResult = $this->petitionEvents->finalResult();
+        $legalTermDays = LegalTermDays::count($this->deadline_decision_period, $finalResult->date ?? CalendarDate::today());
+
+        return $finalResult !== null && !$legalTermDays->isOutsideTerm ? null : $legalTermDays;
     }
 
     public function hasDeadlineOverride(): bool

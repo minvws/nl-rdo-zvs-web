@@ -51,5 +51,6 @@ class WordTemplateProcessor extends TemplateProcessor
 
         return parent::save();
     }
+
     //@codeCoverageIgnoreEnd
 }

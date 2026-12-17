@@ -55,8 +55,8 @@ class LinkCategoriesFromExcelCommand extends Command
         try {
             /** @var Collection<int, mixed|Collection<int, mixed|Collection<int, mixed>>> $rawData */
             $rawData = Excel::toCollection(new RawSheetImport(), $filePath);
-        } catch (Throwable $e) {
-            $this->error(sprintf('Error reading Excel file: %s', $e->getMessage()));
+        } catch (Throwable $throwable) {
+            $this->error(sprintf('Error reading Excel file: %s', $throwable->getMessage()));
 
             return self::FAILURE;
         }
@@ -205,9 +205,9 @@ class LinkCategoriesFromExcelCommand extends Command
             $this->info(sprintf('Successfully linked %d petition(s).', $totalLinked));
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             DB::rollBack();
-            $this->error(sprintf('Error linking categories: %s', $e->getMessage()));
+            $this->error(sprintf('Error linking categories: %s', $throwable->getMessage()));
 
             return self::FAILURE;
         }

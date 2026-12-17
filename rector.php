@@ -28,8 +28,7 @@ return RectorConfig::configure()
         typeDeclarations: true,
         typeDeclarationDocblocks: true,
         privatization: true,
-        instanceOf: true,
-        earlyReturn: true,
+        codingStyle: true,
     )
     ->withSkip([
         RecastingRemovalRector::class => [

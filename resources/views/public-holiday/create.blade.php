@@ -42,7 +42,7 @@
                         type="date"
                         name="date"
                         aria-describedby="date-error"
-                        :value="{{ Form::old('date') }}"
+                        value="{{ Form::old('date') }}"
                         step="1" />
                 </div>
                 <div class="button-container">

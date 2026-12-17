@@ -56,6 +56,9 @@
                         @if ($event->type === PetitionEventType::RECEIPT_OF_REVISED_DECISION && $event->reasoning !== null)
                             <span>{{ RevisedDecisionReason::from($event->reasoning)->label() }}</span>
                         @endif
+                        @if ($event->courtRulingReference !== null)
+                            <span>{{ __('petition_event.ruling_reference') }}: {{ $event->courtRulingReference }}</span>
+                        @endif
                     @endforeach
 
                     <span class="today-penalty"></span>

@@ -28,7 +28,7 @@
                             @foreach ($petitionStatuses as $status)
                                 <option
                                     value="{{ $status->id }}"
-                                    @selected ($status->id->toString() === Form::old('status_id', $petition->petition_status_id->toString()))>
+                                    @selected ($status->id->toString() === Form::old('petition_status_id', $petition->petition_status_id->toString()))>
                                     {{ $status->status }}
                                 </option>
                             @endforeach

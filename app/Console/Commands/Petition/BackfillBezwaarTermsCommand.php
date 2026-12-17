@@ -60,30 +60,41 @@ class BackfillBezwaarTermsCommand extends Command
     private const int VERDAGING_DURATION_IN_DAYS = 42;
 
     private const int COLUMN_NUMBER = 0;
+
     private const int COLUMN_VERDAGING_START = 3;
+
     private const int COLUMN_OPSCHORTING = 5;
 
     private const string EXPECTED_FIRST_HEADER = 'sys_zoekcode';
 
     private const string REASON_NOT_FOUND = 'Zaak niet gevonden';
+
     private const string REASON_NOT_BEZWAAR = 'Zaak is geen bezwaar';
+
     private const string REASON_TERM_ENGINE_V2 = 'Zaak gebruikt al termijnen-engine V2 (niet aangepast)';
+
     private const string REASON_NO_TERMS = 'Zaak heeft nog geen termijnen (niet aangepast)';
+
     private const string REASON_OTHER_TERMS_EXIST = 'Zaak heeft al andere termijnen dan bezwaar- en wettelijke termijn (niet aangepast)';
+
     private const string REASON_INVALID_DATA = 'Ongeldige data in Excel (zaak niet aangepast)';
+
     private const string REASON_TERM_CALCULATION_FAILED = 'Termijnberekening mislukt (zaak niet aangepast)';
 
     /** @var array<int, array{row: int, number: string, reason: string, detail: string}> */
     private array $skipped = [];
 
     private int $rowsWithoutNumber = 0;
+
     private int $rowsWithoutData = 0;
 
     /** @var array<int, array{row: int, number: string, verdagingen: int, opschortingen: int}> */
     private array $updates = [];
 
     private int $petitionsUpdated = 0;
+
     private int $verdagingSuccesses = 0;
+
     private int $opschortingSuccesses = 0;
 
     public function __construct(
@@ -131,8 +142,8 @@ class BackfillBezwaarTermsCommand extends Command
         try {
             /** @var Collection<int, mixed|Collection<int, mixed|Collection<int, mixed>>> $rawData */
             $rawData = Excel::toCollection(new RawSheetImport(), $filePath);
-        } catch (Throwable $e) {
-            $this->error(sprintf('Error reading Excel file: %s', $e->getMessage()));
+        } catch (Throwable $throwable) {
+            $this->error(sprintf('Error reading Excel file: %s', $throwable->getMessage()));
 
             return null;
         }

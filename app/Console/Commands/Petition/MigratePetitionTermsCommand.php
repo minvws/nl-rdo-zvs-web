@@ -115,9 +115,9 @@ class MigratePetitionTermsCommand extends Command
 
             return self::SUCCESS;
             // @codeCoverageIgnoreStart
-        } catch (Throwable $exception) {
+        } catch (Throwable $throwable) {
             $this->databaseManager->rollBack();
-            $this->error('Fout tijdens migratie: ' . $exception->getMessage());
+            $this->error('Fout tijdens migratie: ' . $throwable->getMessage());
 
             return self::FAILURE;
             // @codeCoverageIgnoreEnd

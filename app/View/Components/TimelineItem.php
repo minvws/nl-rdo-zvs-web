@@ -87,10 +87,10 @@ class TimelineItem extends Component
                 TimelineType::PETITION_EVENTS_CREATED => $this->renderPetitionEventsCreated(),
                 default => null,
             };
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             Log::error('TimelineItem rendering failed', [
                 'id' => $this->timelineItem->internal_id,
-                'exception' => $e,
+                'exception' => $throwable,
             ]);
 
             return $this->view->make('components.timeline-item-fallback', [

@@ -34,6 +34,7 @@ final class PetitionEventDataFactory
             hearingForm: $event->hearing_form,
             reasoning: $event->reasoning,
             withdrawalDuration: $event->withdrawal_duration,
+            courtRulingReference: $event->court_ruling_reference,
         );
     }
 }

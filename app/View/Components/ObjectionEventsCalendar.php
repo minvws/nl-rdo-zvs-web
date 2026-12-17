@@ -40,6 +40,7 @@ class ObjectionEventsCalendar extends Component
         $state->withUnspecifiedAdjournmentMode($departmentConfiguration->unspecifiedAdjournmentMode($this->department));
         $state->addEvents($this->events->all());
         $state->buildCalendar();
+
         $this->calendar = $state->getCalendar();
     }
 

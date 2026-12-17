@@ -156,6 +156,9 @@ return [
         PetitionVariant::HERZIENING_BOB->value => 'Ontvangstdatum',
         PetitionVariant::WOO_VERZOEK->value => 'Ontvangstdatum',
     ],
+
+    'closing_date' => 'Datum afhandeling',
+    'closing_date_not_taken' => 'nog in behandeling',
     'decision_period_weeks' => 'Beslistermijn in weken',
     'revised_decision_reason' => 'Aanleiding',
 ];

@@ -146,6 +146,7 @@ final readonly class DecisionController
             ->with('message.success', __('general.saved'));
     }
 
+    #[Authorize(Ability::VIEW, 'decision')]
     public function showProperties(Department $department, Decision $decision): View
     {
         return $this->view->make('decision.properties.show', [

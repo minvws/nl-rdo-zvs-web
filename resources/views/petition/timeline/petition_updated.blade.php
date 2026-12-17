@@ -26,8 +26,10 @@
                         <br />
                     @endif
 
-                    {{ __(sprintf('petition.date_of_entry.%s', $petition->petitionType->type->value)) }} : {{ DisplayDate::date(CalendarDate::createFromFormat('Y-m-d', $timelineItem->data['date_of_entry'])) }}
-                    <br />
+                    @if (property_exists($timelineItem->data, 'date_of_entry'))
+                        {{ __(sprintf('petition.date_of_entry.%s', $petition->petitionType->type->value)) }} : {{ DisplayDate::date(CalendarDate::createFromFormat('Y-m-d', $timelineItem->data['date_of_entry'])) }}
+                        <br />
+                    @endif
                     @if (property_exists($timelineItem->data, 'deadline_override_at'))
                         {{ __('petition.deadline_override_at') }}:
                         {{ $timelineItem->data['deadline_override_at'] !== null ? DisplayDate::date(CalendarDate::createFromFormat('Y-m-d', $timelineItem->data['deadline_override_at'])) : '-' }}

@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Actions\PetitionEvent\EventsStoreAction;
 use App\Actions\PetitionEvent\PetitionEventPersistAction;
 use App\Config\DepartmentConfigurationService;
+use App\Enums\Ability;
 use App\Enums\PetitionEventType;
 use App\Enums\ResultType;
 use App\Enums\RouteName;
@@ -23,6 +24,7 @@ use App\ValueObjects\WizardEventCollection;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Routing\Attributes\Controllers\Authorize;
 use Ramsey\Uuid\Uuid;
 use Throwable;
 use Webmozart\Assert\Assert;
@@ -45,6 +47,7 @@ final readonly class PetitionEventWizardController
     ) {
     }
 
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function reset(Department $department, Petition $petition): RedirectResponse
     {
         $this->eventsStorage->clearWizard($petition);
@@ -55,6 +58,7 @@ final readonly class PetitionEventWizardController
         ]);
     }
 
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function start(Department $department, Petition $petition): View
     {
         $events = $this->getEvents($petition);
@@ -70,6 +74,7 @@ final readonly class PetitionEventWizardController
         return $this->view->make('petition_events.partials.summary', $viewData);
     }
 
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function create(Department $department, Petition $petition, PetitionEventType $type): View
     {
         abort_unless($this->configurationService->isEventTypeAvailable($department, $type), 403);
@@ -88,6 +93,7 @@ final readonly class PetitionEventWizardController
         ]);
     }
 
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function add(
         Department $department,
         Petition $petition,
@@ -102,6 +108,7 @@ final readonly class PetitionEventWizardController
         ]);
     }
 
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function delete(Department $department, Petition $petition, string $event): RedirectResponse
     {
         $redirect = to_route(RouteName::PETITION_EVENTS_WIZARD_STEP, [
@@ -125,6 +132,7 @@ final readonly class PetitionEventWizardController
     /**
      * @throws Throwable
      */
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function store(Department $department, Petition $petition, PetitionEventPersistAction $action): RedirectResponse
     {
         $user = auth()->user();

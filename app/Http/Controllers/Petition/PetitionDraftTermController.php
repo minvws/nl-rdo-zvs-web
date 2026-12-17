@@ -75,6 +75,7 @@ final readonly class PetitionDraftTermController
         ]);
     }
 
+    #[Authorize(Ability::UPDATE, 'petition')]
     public function update(
         PetitionDraftTermUpdateRequest $request,
         Department $department,

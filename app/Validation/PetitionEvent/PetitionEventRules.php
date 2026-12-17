@@ -8,6 +8,7 @@ use App\Enums\PetitionEventType;
 use App\Enums\TermType;
 use App\Services\DerivedState;
 use App\Services\ValidationResult;
+use App\Validation\Rules\AgreedDateMustExtendDecisionPeriodRule;
 use App\Validation\Rules\DateMustBeAfterDecisionPeriodRule;
 use App\Validation\Rules\DateMustBeAfterDependencyRule;
 use App\Validation\Rules\DateMustBeInSuspensionRule;
@@ -18,6 +19,7 @@ use App\Validation\Rules\DateMustNotBeAfterStatutoryTermRule;
 use App\Validation\Rules\DateMustNotBeInSuspensionRule;
 use App\Validation\Rules\DateMustNotBeInTheFutureRule;
 use App\Validation\Rules\FitsOpenEventsRule;
+use App\Validation\Rules\IncludingTheEventRule;
 use App\Validation\Rules\LastEventMustBeOneOfRule;
 use App\Validation\Rules\NextDayMustBeInTermRule;
 use App\Validation\Rules\RequiresDependencyRule;
@@ -144,7 +146,7 @@ final class PetitionEventRules
                 new DateMustBeLatestEventRule(),
                 new UniquenessRule(),
                 new DateMustBeInTermRule([TermType::OBJECTION_PERIOD, TermType::DECISION_PERIOD]),
-                new DateMustNotBeAfterStatutoryTermRule(),
+                new AgreedDateMustExtendDecisionPeriodRule(),
             ],
 
             PetitionEventType::ADJOURNMENT => [
@@ -154,11 +156,15 @@ final class PetitionEventRules
                 new DateMustNotBeAfterStatutoryTermRule(),
             ],
 
+            // A "commissiezitting" makes the statutory term longer (art. 7:10 lid 1 Awb), so it is
+            // checked against the term it makes itself and may still follow the first six weeks.
             PetitionEventType::COMMITTEE_HEARING_DETERMINED => [
                 new DateMustBeLatestEventRule(),
                 new UniquenessRule(),
-                new DateMustBeInTermRule([TermType::OBJECTION_PERIOD, TermType::DECISION_PERIOD]),
-                new DateMustNotBeAfterStatutoryTermRule(),
+                new IncludingTheEventRule([
+                    new DateMustBeInTermRule([TermType::OBJECTION_PERIOD, TermType::DECISION_PERIOD]),
+                    new DateMustNotBeAfterStatutoryTermRule(),
+                ], PetitionEventType::COMMITTEE_HEARING_DETERMINED->statutoryDuration()),
             ],
 
             PetitionEventType::HEARING_DATE => [

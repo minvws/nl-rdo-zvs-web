@@ -10,31 +10,30 @@ use App\Enums\SuspensionType;
 use App\Enums\TermType;
 use App\Facades\LegalTermDeadlineCalculator;
 use App\ValueObjects\CalendarDate;
-use App\ValueObjects\DecisionPeriodExtension;
 use App\ValueObjects\EventCalendar;
 use App\ValueObjects\EventCalendarDay;
 use App\ValueObjects\PetitionEventData;
 use Illuminate\Support\Collection;
 
-use function array_any;
 use function in_array;
 
 /**
  * The decision period ("beslistermijn"). The receipt sets the statutory term, which starts the day
- * after it. Every extending event ("verdaging", "commissiezitting", "afspraak") pauses the statutory
- * term: its own days run from the day of the event, and the statutory term continues with the days
- * it has left once they are over. An extending event registered while an earlier one is still
- * running waits until that one is over.
+ * after it. A "commissiezitting" makes the statutory term longer (art. 7:10 lid 1 Awb: twelve weeks
+ * instead of six), so its days follow the first ones directly, whenever it was registered. Every
+ * other extending event ("verdaging", "afspraak") adds its own term after the term before it, in
+ * the order the events happened, however early it was registered. A term that ends on a day that
+ * is not a working day first runs on to the next working day. The term of an "afspraak" runs up to
+ * the agreed date, which does not move to a working day.
  *
  * Every term counts its days the same way: suspended days and days frozen by an unspecified
- * adjournment do not spend budget, and a last day that is not a working day moves to the next one.
+ * adjournment do not spend budget.
  */
 class BeslisPeriodGenerator implements PeriodGeneratorInterface
 {
     private const array EXTENDING_EVENT_TYPES = [
         PetitionEventType::MEETING_SCHEDULED,
         PetitionEventType::ADJOURNMENT,
-        PetitionEventType::COMMITTEE_HEARING_DETERMINED,
     ];
 
     /**
@@ -59,31 +58,44 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
             return;
         }
 
+        $appliesAtw = $this->appliesAtw($receipt);
         $startDate = $this->calculateStartDate($calendar, $receipt);
-        $extensions = $this->extensions($calendar, $events, $startDate);
-        $statutoryLastDay = $this->addStatutoryTerm($calendar, $startDate, $receipt->duration ?? 0, $extensions);
-        $lastDay = $statutoryLastDay;
+        $lastDay = $this->addTerm($calendar, $startDate, $receipt->duration ?? 0, DecisionPeriodType::STATUTORY);
         $lastDayType = DecisionPeriodType::STATUTORY;
 
-        foreach ($extensions as $extension) {
-            $this->addExtension($calendar, $extension);
+        $committeeHearing = $this->committeeHearing($events);
 
-            if (!$extension->lastDay->greaterThan($lastDay)) {
+        if ($committeeHearing instanceof PetitionEventData) {
+            $lastDay = $this->addTerm(
+                $calendar,
+                $lastDay->addDay(),
+                $committeeHearing->duration ?? 0,
+                DecisionPeriodType::COMMITTEE_HEARING,
+            );
+            $lastDayType = DecisionPeriodType::COMMITTEE_HEARING;
+        }
+
+        foreach ($this->extendingEvents($events) as $event) {
+            $startDate = ($this->movesToWorkingDay($appliesAtw, $lastDayType)
+                ? $this->moveToWorkingDay($calendar, $lastDay, $lastDayType)
+                : $lastDay)->addDay();
+            $type = $this->decisionPeriodTypeOf($event->type);
+            $extensionLastDay = $type === DecisionPeriodType::MEETING_SCHEDULED
+                ? $this->addTermUpToAgreedDate($calendar, $startDate, $event)
+                : $this->addTerm($calendar, $startDate, $event->duration ?? 0, $type);
+
+            if (!$extensionLastDay instanceof CalendarDate) {
                 continue;
             }
 
-            $lastDay = $extension->lastDay;
-            $lastDayType = $extension->type;
+            $lastDay = $extensionLastDay;
+            $lastDayType = $type;
         }
 
-        if (!$this->appliesAtw($receipt)) {
+        if (!$this->movesToWorkingDay($appliesAtw, $lastDayType)) {
             $calendar->upsertDay($lastDay, ['isDeadline' => true]);
 
             return;
-        }
-
-        if (!$lastDay->equals($statutoryLastDay)) {
-            $this->addStatutoryAtwDaysBeforeExtension($calendar, $statutoryLastDay);
         }
 
         $this->markDeadline($calendar, $lastDay, $lastDayType);
@@ -99,34 +111,12 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
     }
 
     /**
-     * A statutory term that ends on a day that is not a working day runs on to the next one, so an
-     * extending event may still be registered on one of those days. When it is, the days between
-     * the last statutory day and the extension stay part of the statutory term.
+     * The Algemene termijnenwet moves only a term set by law. The agreed date of an "afspraak" is set
+     * by the parties, so it stays where it is, also when suspended days moved it onto a weekend.
      */
-    private function addStatutoryAtwDaysBeforeExtension(EventCalendar $calendar, CalendarDate $statutoryLastDay): void
+    private function movesToWorkingDay(bool $appliesAtw, DecisionPeriodType $lastDayType): bool
     {
-        $actualLastDay = LegalTermDeadlineCalculator::calculate($statutoryLastDay);
-
-        if ($actualLastDay->equals($statutoryLastDay)) {
-            return;
-        }
-
-        $calendar->upsertDay($statutoryLastDay, ['isATW' => true]);
-
-        for ($date = $statutoryLastDay->addDay(); $date->isBefore($actualLastDay); $date = $date->addDay()) {
-            if ($calendar->findDay($date)?->applicableTerm === TermType::DECISION_PERIOD->value) {
-                continue;
-            }
-
-            $calendar->upsertDay($date, [
-                'applicableTerm' => TermType::DECISION_PERIOD->value,
-                'decisionPeriodType' => DecisionPeriodType::STATUTORY,
-                'isBudgetDay' => false,
-                'isATW' => true,
-                'isFirstDayOfBudget' => false,
-                'isLastDayOfBudget' => false,
-            ]);
-        }
+        return $appliesAtw && $lastDayType !== DecisionPeriodType::MEETING_SCHEDULED;
     }
 
     private function hasSufficientBudget(PetitionEventData $receipt): bool
@@ -135,60 +125,36 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
     }
 
     /**
-     * The days of every extending event, in the order the events happened. A day already taken by
-     * an earlier extending event is skipped, so the later one continues after it.
+     * The "commissiezitting" that makes the statutory term longer, if there is one with days.
+     *
+     * @param Collection<int, PetitionEventData> $events
+     */
+    private function committeeHearing(Collection $events): ?PetitionEventData
+    {
+        return $events->first(static fn(PetitionEventData $event): bool => $event->type === PetitionEventType::COMMITTEE_HEARING_DETERMINED
+            && ($event->duration ?? 0) > 0);
+    }
+
+    /**
+     * The extending events that add days after the statutory term, in the order they happened.
      *
      * @param Collection<int, PetitionEventData> $events
      *
-     * @return list<DecisionPeriodExtension>
+     * @return Collection<int, PetitionEventData>
      */
-    private function extensions(EventCalendar $calendar, Collection $events, CalendarDate $statutoryStartDate): array
+    private function extendingEvents(Collection $events): Collection
     {
-        $extensions = [];
-        $takenDays = [];
-
-        $extendingEvents = $events
-            ->filter(static fn(PetitionEventData $event): bool => in_array($event->type, self::EXTENDING_EVENT_TYPES, true))
+        return $events
+            ->filter(static fn(PetitionEventData $event): bool => in_array($event->type, self::EXTENDING_EVENT_TYPES, true)
+                && ($event->duration ?? 0) > 0)
             ->sortBy(static fn(PetitionEventData $event): string => $event->date->toDateString());
-
-        foreach ($extendingEvents as $event) {
-            $term = $event->duration ?? 0;
-
-            if ($term <= 0) {
-                continue;
-            }
-
-            $days = [];
-            $daysAdded = 0;
-            $date = $event->date->greaterThan($statutoryStartDate) ? $event->date : $statutoryStartDate;
-
-            for (; $daysAdded < $term; $date = $date->addDay()) {
-                if (isset($takenDays[$date->toDateString()])) {
-                    continue;
-                }
-
-                $isBudgetDay = $this->isBudgetDay($calendar, $date);
-                $takenDays[$date->toDateString()] = true;
-                $days[] = ['date' => $date, 'isBudgetDay' => $isBudgetDay];
-
-                if ($isBudgetDay) {
-                    $daysAdded++;
-                }
-            }
-
-            $extensions[] = new DecisionPeriodExtension($this->decisionPeriodTypeOf($event->type), $days);
-        }
-
-        return $extensions;
     }
 
     private function decisionPeriodTypeOf(PetitionEventType $type): DecisionPeriodType
     {
-        return match ($type) {
-            PetitionEventType::MEETING_SCHEDULED => DecisionPeriodType::MEETING_SCHEDULED,
-            PetitionEventType::COMMITTEE_HEARING_DETERMINED => DecisionPeriodType::COMMITTEE_HEARING,
-            default => DecisionPeriodType::ADJOURNMENT,
-        };
+        return $type === PetitionEventType::MEETING_SCHEDULED
+            ? DecisionPeriodType::MEETING_SCHEDULED
+            : DecisionPeriodType::ADJOURNMENT;
     }
 
     private function calculateStartDate(
@@ -214,33 +180,27 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
     }
 
     /**
-     * Writes the statutory term to the calendar, skipping the days of the extending events, and
+     * Writes a term of the given number of budget days from the start date to the calendar and
      * returns its last budget day.
-     *
-     * @param list<DecisionPeriodExtension> $extensions
      */
-    private function addStatutoryTerm(
+    private function addTerm(
         EventCalendar $calendar,
         CalendarDate $startDate,
         int $term,
-        array $extensions,
+        DecisionPeriodType $type,
     ): CalendarDate {
         $daysAdded = 0;
         $currentDate = $startDate;
         $lastDay = $startDate;
 
         for (; $daysAdded < $term; $currentDate = $currentDate->addDay()) {
-            if ($this->isExtensionDay($extensions, $currentDate)) {
-                continue;
-            }
-
             if (!$this->isBudgetDay($calendar, $currentDate)) {
-                $this->addDayWithoutBudget($calendar, $currentDate, DecisionPeriodType::STATUTORY);
+                $this->addDayWithoutBudget($calendar, $currentDate, $type);
 
                 continue;
             }
 
-            $this->addBudgetDay($calendar, $currentDate, DecisionPeriodType::STATUTORY, $daysAdded === 0, $daysAdded === $term - 1);
+            $this->addBudgetDay($calendar, $currentDate, $type, $daysAdded === 0, $daysAdded === $term - 1);
             $lastDay = $currentDate;
             $daysAdded++;
         }
@@ -249,27 +209,34 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
     }
 
     /**
-     * @param list<DecisionPeriodExtension> $extensions
+     * An "afspraak" registers the days between the event and the agreed date (term_deadline). Its
+     * term is the days from the start date up to the agreed date, so suspended days still move it.
+     * An agreed date that is not after the term before it changes nothing.
      */
-    private function isExtensionDay(array $extensions, CalendarDate $date): bool
+    private function addTermUpToAgreedDate(EventCalendar $calendar, CalendarDate $startDate, PetitionEventData $event): ?CalendarDate
     {
-        return array_any($extensions, static fn(DecisionPeriodExtension $extension): bool => $extension->contains($date));
+        $term = $startDate->diffInDays($event->date->addDays($event->duration ?? 0)) + 1;
+
+        if ($term <= 0) {
+            return null;
+        }
+
+        return $this->addTerm($calendar, $startDate, $term, DecisionPeriodType::MEETING_SCHEDULED);
     }
 
-    private function addExtension(EventCalendar $calendar, DecisionPeriodExtension $extension): void
+    /**
+     * A term followed by another one that ends on a day that is not a working day runs on to the
+     * next working day, and the next term starts after it.
+     */
+    private function moveToWorkingDay(EventCalendar $calendar, CalendarDate $lastDay, DecisionPeriodType $type): CalendarDate
     {
-        $isFirst = true;
+        $actualLastDay = LegalTermDeadlineCalculator::calculate($lastDay);
 
-        foreach ($extension->days as ['date' => $date, 'isBudgetDay' => $isBudgetDay]) {
-            if (!$isBudgetDay) {
-                $this->addDayWithoutBudget($calendar, $date, $extension->type);
-
-                continue;
-            }
-
-            $this->addBudgetDay($calendar, $date, $extension->type, $isFirst, $date->equals($extension->lastDay));
-            $isFirst = false;
+        if (!$actualLastDay->equals($lastDay)) {
+            $this->addAtwDays($calendar, $lastDay, $actualLastDay, $type);
         }
+
+        return $actualLastDay;
     }
 
     /**
@@ -333,6 +300,10 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
         }
 
         $this->addAtwDays($calendar, $proposedDeadline, $actualDeadline, $type);
+        $calendar->upsertDay($actualDeadline, [
+            'isDeadline' => true,
+            'suspensionType' => null,
+        ]);
     }
 
     private function isDaySuspended(EventCalendar $calendar, CalendarDate $date): bool
@@ -375,8 +346,6 @@ class BeslisPeriodGenerator implements PeriodGeneratorInterface
             'isBudgetDay' => false,
             'isATW' => false,
             'isLastDayOfBudget' => true,
-            'isDeadline' => true,
-            'suspensionType' => null,
             'isFirstDayOfBudget' => false,
         ]);
     }

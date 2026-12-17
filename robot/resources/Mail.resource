@@ -44,3 +44,19 @@ Get Activation Link
         IF    'verify' in $url    RETURN    ${url}
     END
     Fail    No activation link found in links.
+
+Clear Mailpit
+    [Documentation]    Deletes all messages in Mailpit, so a test only finds mails it caused itself.
+    ...    Note: removes the messages of all tests; only safe while suites run one after another.
+    DELETE    ${MAILPIT_API_BASE_URL}/api/v1/messages
+
+Get All Mails
+    [Documentation]    Returns the list of all messages in Mailpit.
+    ${response}=    GET    ${MAILPIT_API_BASE_URL}/api/v1/messages
+    RETURN    ${response.json()}[messages]
+
+Mailbox Should Contain Messages
+    [Documentation]    Checks that Mailpit holds exactly the expected number of messages.
+    [Arguments]    ${expected}
+    ${mails}=    Get All Mails
+    Length Should Be    ${mails}    ${expected}

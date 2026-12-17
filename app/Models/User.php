@@ -130,6 +130,7 @@ class User extends Authenticatable implements LoggableUser
     {
         return $this->email;
     }
+
     // @codeCoverageIgnoreEnd
 
     /**

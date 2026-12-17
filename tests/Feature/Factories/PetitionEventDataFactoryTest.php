@@ -84,4 +84,21 @@ class PetitionEventDataFactoryTest extends FeatureTestCase
         $this->assertSame(42, $data->duration);
         $this->assertSame(21, $data->withdrawalDuration);
     }
+
+    #[Test]
+    public function itRoundTripsTheCourtRulingReferenceThroughTheDatabase(): void
+    {
+        $petition = Petition::factory()->create();
+
+        $stored = PetitionEvent::query()->create([
+            'petition_id' => $petition->id,
+            'type' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->value,
+            'date' => CarbonImmutable::now()->toDateString(),
+            'court_ruling_reference' => 'ECLI:NL:RBDHA:2025:1234',
+        ]);
+
+        $data = PetitionEventDataFactory::fromModel($stored->refresh());
+
+        $this->assertSame('ECLI:NL:RBDHA:2025:1234', $data->courtRulingReference);
+    }
 }

@@ -39,7 +39,8 @@ class PetitionUpdateRequest extends PetitionCreateRequest
                 'string',
                 'max:255',
             ],
-            'date_of_entry' => [
+            // With term engine v2, date of entry is not editable. This can be simplified when converting to v2 only.
+            'date_of_entry' => $this->isTermEngineConverted() ? ['exclude'] : [
                 'required',
                 new CalendarDateRule(),
             ],
@@ -114,6 +115,14 @@ class PetitionUpdateRequest extends PetitionCreateRequest
         Assert::isInstanceOf($petitionTypeConfiguration[$field], OptionalFormFieldSetting::class);
 
         return $petitionTypeConfiguration[$field]->getValidationRule();
+    }
+
+    private function isTermEngineConverted(): bool
+    {
+        $petition = $this->getRoute()->parameter('petition');
+        Assert::isInstanceOf($petition, Petition::class);
+
+        return $petition->isTermEngineConverted();
     }
 
     private function deadlinesEnabled(): bool

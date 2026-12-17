@@ -14,12 +14,15 @@ readonly class FormHelper
     ) {
     }
 
+    /**
+     * The default only applies when the key was not submitted. A field that was submitted empty stays empty.
+     */
     public function old(string $key, ?string $default = null): ?string
     {
         $oldValue = $this->request->old($key, $default);
         Assert::nullOrString($oldValue);
 
-        return $oldValue ?? $default;
+        return $oldValue;
     }
 
     /**

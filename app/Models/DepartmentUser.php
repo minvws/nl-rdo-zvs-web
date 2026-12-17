@@ -30,7 +30,7 @@ class DepartmentUser extends Pivot
      * @return array<string, string>
      */
     #[Override]
-    public function casts(): array
+    protected function casts(): array
     {
         return [
             'department_id' => UuidCast::class,

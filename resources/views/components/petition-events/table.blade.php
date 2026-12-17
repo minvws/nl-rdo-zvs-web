@@ -53,6 +53,9 @@
                             {{ $event->reasoning }}
                         @endif
                     @endif
+                    @if ($event->courtRulingReference !== null)
+                        {{ __('petition_event.ruling_reference') }}: {{ $event->courtRulingReference }}
+                    @endif
                 </td>
                 <td>
                     @if ($canDelete($event))

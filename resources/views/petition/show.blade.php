@@ -20,7 +20,9 @@
                         :petition="$petition"
                         :hasBackLink="false"
                         :backLinkRoute="route(RouteName::DEPARTMENTS_PETITIONS_SHOW, ['department' => $department, 'petition' => $petition])"
-                        :backLinkLabel="__('general.back_to_petition')" />
+                        :backLinkLabel="__('general.back_to_petition')">
+                        <x-petition.closing-date :petition="$petition" />
+                    </x-petition-header-details>
                     <div
                         class="petition-header__status"
                         hx-trigger="eventPetitionUpdated-status from:body"

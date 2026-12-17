@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Validation\PetitionEvent;
 
+use App\Enums\AdjournmentEndReason;
 use App\Enums\PetitionEventType;
 use App\Enums\TermType;
+use App\Enums\UnspecifiedAdjournmentMode;
 use App\Services\DerivedState;
 use App\Validation\PetitionEvent\PetitionEventRules;
 use App\ValueObjects\CalendarDate;
@@ -165,6 +167,117 @@ class AdjournmentValidatorTest extends TestCase
             ]),
             $errors['date'],
         );
+    }
+
+    #[Test]
+    public function testPassesInTheTermOfACommitteeHearing(): void
+    {
+        // The statutory term ends on 2026-04-30, the committee hearing runs from 05-01 to Thursday 05-14.
+        $state = new DerivedState()->addEvents(Collection::make([
+            new PetitionEventData(
+                type: PetitionEventType::RECEIPT_OF_OBJECTION,
+                date: CalendarDate::create('2026-04-01'),
+                createdAt: CarbonImmutable::now(),
+                duration: 29,
+            ),
+            new PetitionEventData(
+                type: PetitionEventType::COMMITTEE_HEARING_DETERMINED,
+                date: CalendarDate::create('2026-04-10'),
+                createdAt: CarbonImmutable::now(),
+                duration: 14,
+            ),
+        ]));
+
+        foreach (['2026-05-01' => true, '2026-05-14' => true, '2026-05-15' => false] as $date => $isValid) {
+            $event = new PetitionEventData(
+                type: PetitionEventType::ADJOURNMENT,
+                date: CalendarDate::create($date),
+                createdAt: CarbonImmutable::now(),
+                duration: 42,
+            );
+
+            $this->assertSame($isValid, PetitionEventRules::validate(PetitionEventType::ADJOURNMENT, $event, $state)->isValid(), $date);
+        }
+    }
+
+    #[Test]
+    public function testFailsAfterTheStatutoryTermInTheTermOfAnUnspecifiedAdjournment(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-05-20'));
+
+        // The statutory term ends on 2026-05-13. Ending the unspecified adjournment on 05-14 adds a
+        // term up to 05-27; a verdaging sent in it comes after the statutory term (HR 2021:709).
+        $state = new DerivedState()
+            ->withUnspecifiedAdjournmentMode(UnspecifiedAdjournmentMode::CONTINUES_TERMS)
+            ->addEvents(Collection::make([
+                new PetitionEventData(
+                    type: PetitionEventType::PRIMARY_DECISION,
+                    date: CalendarDate::create('2026-02-01'),
+                    createdAt: CarbonImmutable::now(),
+                    duration: 42,
+                ),
+                new PetitionEventData(
+                    type: PetitionEventType::RECEIPT_OF_OBJECTION,
+                    date: CalendarDate::create('2026-04-01'),
+                    createdAt: CarbonImmutable::now(),
+                    duration: 42,
+                ),
+                new PetitionEventData(
+                    type: PetitionEventType::UNSPECIFIED_ADJOURNMENT,
+                    date: CalendarDate::create('2026-04-20'),
+                    createdAt: CarbonImmutable::now(),
+                    duration: 14,
+                    withdrawalDuration: 7,
+                ),
+                new PetitionEventData(
+                    type: PetitionEventType::UNSPECIFIED_ADJOURNMENT_END,
+                    date: CalendarDate::create('2026-05-14'),
+                    createdAt: CarbonImmutable::now(),
+                    reasoning: AdjournmentEndReason::Event->value,
+                ),
+            ]));
+        $event = new PetitionEventData(
+            type: PetitionEventType::ADJOURNMENT,
+            date: CalendarDate::create('2026-05-18'),
+            createdAt: CarbonImmutable::now(),
+            duration: 14,
+        );
+
+        $this->assertSame(
+            ['date' => __('term.validation.common.date_after_statutory_term', ['event' => PetitionEventType::ADJOURNMENT->label()])],
+            PetitionEventRules::validate(PetitionEventType::ADJOURNMENT, $event, $state)->getErrors(),
+        );
+    }
+
+    #[Test]
+    public function testFailsAfterTheStatutoryTermInTheTermOfAnAfspraak(): void
+    {
+        // The statutory term ends on 2026-04-29 and the afspraak runs to 05-06 (art. 4.4 lid 2 Woo).
+        $state = new DerivedState()->addEvents(Collection::make([
+            new PetitionEventData(
+                type: PetitionEventType::PETITION_RECEIVED,
+                date: CalendarDate::create('2026-04-01'),
+                createdAt: CarbonImmutable::now(),
+                duration: 28,
+            ),
+            new PetitionEventData(
+                type: PetitionEventType::MEETING_SCHEDULED,
+                date: CalendarDate::create('2026-04-08'),
+                createdAt: CarbonImmutable::now(),
+                duration: 28,
+            ),
+        ]));
+
+        foreach (['2026-04-29' => true, '2026-04-30' => false] as $date => $isValid) {
+            $event = new PetitionEventData(
+                type: PetitionEventType::ADJOURNMENT,
+                date: CalendarDate::create($date),
+                createdAt: CarbonImmutable::now(),
+                duration: 14,
+            );
+
+            $this->assertSame($isValid, PetitionEventRules::validate(PetitionEventType::ADJOURNMENT, $event, $state)->isValid(), $date);
+        }
     }
 
     #[Test]

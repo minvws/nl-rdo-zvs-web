@@ -82,8 +82,8 @@ class CustomDatesAdjustCommand extends Command
             );
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
-            $this->error('Error during adjustment: ' . $e->getMessage());
+        } catch (Throwable $throwable) {
+            $this->error('Error during adjustment: ' . $throwable->getMessage());
 
             return self::FAILURE;
         }

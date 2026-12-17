@@ -68,6 +68,15 @@ Seed Database
     Log    ${result.stderr}
     Should Be Equal As Integers    ${result.rc}    0
 
+Run Artisan Command
+    [Documentation]    Runs an artisan command in the application container.
+    [Arguments]    @{args}
+    ${container_id}=    Get Container ID
+    ${result}=    Run Process    docker    exec    ${container_id}    php    artisan    @{args}
+    Log    ${result.stdout}
+    Log    ${result.stderr}
+    Should Be Equal As Integers    ${result.rc}    0
+
 Open App
     [Documentation]    Opens the browser to the base URL.
     ${HEADLESS}=    Get Variable Value    ${HEADLESS}    ${True}
@@ -83,20 +92,30 @@ Open App
     New Page    /
     Get Title    contains    Zaakvolgsysteem
 
+Click With Extended Timeout
+    [Documentation]    Clicks with a temporarily longer timeout, for steps where the server does heavy work (such as logging in).
+    [Arguments]    ${locator}    ${timeout}=15s
+    ${old_timeout}=    Set Browser Timeout    ${timeout}
+    TRY
+        Click    ${locator}
+    FINALLY
+        Set Browser Timeout    ${old_timeout}
+    END
+    
 Input Credentials
     [Documentation]    Logs in with the provided username and password.
     [Arguments]    ${username}    ${password}
     Type Text    id=email    ${username}
     Type Text    id=password    ${password}
     ${button}=    Get Element By Role    button    name=Inloggen
-    Click    ${button}
+    Click With Extended Timeout    ${button}
 
 Input Token Code
     [Documentation]    Inputs the token code on the token page.
     [Arguments]    ${code}=123456
     Type Text    id=code    ${code}
     ${button}=    Get Element By Role    button    name=Verzenden
-    Click    ${button}
+    Click With Extended Timeout    ${button}
 
 Is Logged In
     [Documentation]    Checks if the user is logged in by verifying the presence of the logout button.

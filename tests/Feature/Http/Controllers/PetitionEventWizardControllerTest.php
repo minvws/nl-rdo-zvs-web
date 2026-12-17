@@ -298,6 +298,8 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
         // Een getalveld met 42 als standaard, geen tweede datumveld zoals bij meeting_scheduled.
         $response->assertSee('type="number"', false);
         $response->assertSee('value="42"', false);
+        // De duur is wettelijk vastgelegd en dus alleen-lezen.
+        $response->assertSee('readonly', false);
         $response->assertDontSee('name="term_deadline"', false);
     }
 
@@ -1527,6 +1529,7 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
     #[Test]
     public function testAddCommitteeHearingScheduledEvent(): void
     {
+        $this->travelTo(CarbonImmutable::parse('2026-03-02'));
         // "Commissiezitting bepaald" is alleen beschikbaar voor de teams in petition_events.department_availability
         ['department' => $department, 'petition' => $petition] = $this->createPetitionSetup(['slug' => 'team-c']);
 
@@ -1559,7 +1562,8 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
             ]), [
                 'type' => PetitionEventType::MEETING_SCHEDULED->value,
                 'date' => now()->addDays(5)->toDateString(),
-                'term_deadline' => now()->addDays(19)->toDateString(),
+                // After the last day of the decision period, Wednesday 2026-05-13
+                'term_deadline' => '2026-05-20',
             ]);
 
         $response->assertRedirect();
@@ -2163,6 +2167,7 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
             ]), [
                 'type' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->value,
                 'date' => '2025-01-20',
+                'court_ruling_reference' => 'ECLI:NL:RBDHA:2025:1234',
             ])
             ->assertSessionHasErrors('date');
     }
@@ -2179,8 +2184,25 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
             ]), [
                 'type' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->value,
                 'date' => '2025-03-20',
+                'court_ruling_reference' => 'ECLI:NL:RBDHA:2025:1234',
             ])
             ->assertSessionHasNoErrors();
+    }
+
+    #[Test]
+    public function testBntRequiresACourtRulingReference(): void
+    {
+        ['department' => $department, 'petition' => $petition, 'user' => $user] = $this->createHerzieningBobSetup('2025-01-10');
+
+        $this->beUser($user, true, $department)
+            ->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, [
+                'department' => $department,
+                'petition' => $petition,
+            ]), [
+                'type' => PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY->value,
+                'date' => '2025-03-20',
+            ])
+            ->assertSessionHasErrors(['court_ruling_reference' => 'Het veld kenmerk rechterlijke uitspraak is verplicht.']);
     }
 
     private function createHerzieningBobSetup(string $judgmentDate): array
@@ -2471,5 +2493,78 @@ final class PetitionEventWizardControllerTest extends FeatureTestCase
             ]);
 
         $response->assertSessionHasErrors('date');
+    }
+
+    #[Test]
+    public function testCommitteeHearingDurationIsDerivedOnTheServer(): void
+    {
+        ['department' => $department, 'petition' => $petition] = $this->createPetitionSetup(['slug' => 'wjz-bb']);
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_WRITE)
+            ->fullyVerified()
+            ->create();
+
+        $this->beUser($user, true, $department)
+            ->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, [
+                'department' => $department,
+                'petition' => $petition,
+            ]), [
+                'type' => PetitionEventType::PETITION_RECEIVED->value,
+                'date' => '2026-04-01',
+                'duration' => 29,
+            ]);
+
+        $this->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, [
+            'department' => $department,
+            'petition' => $petition,
+        ]), [
+            'type' => PetitionEventType::COMMITTEE_HEARING_DETERMINED->value,
+            'date' => '2027-01-15',
+            'duration' => 730,
+        ])->assertSessionHasErrors('date');
+    }
+
+    #[Test]
+    public function testWizardActionsRequireWritePermissionOnPetition(): void
+    {
+        ['department' => $department, 'petition' => $petition] = $this->createPetitionSetup();
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ)
+            ->fullyVerified()
+            ->create();
+
+        $params = ['department' => $department, 'petition' => $petition];
+        $eventId = Uuid::uuid4()->toString();
+
+        $this->beUser($user, true, $department);
+
+        $this->get(route(RouteName::PETITION_EVENTS_WIZARD_RESET, $params))->assertForbidden();
+        $this->get(route(RouteName::PETITION_EVENTS_WIZARD_STEP, $params))->assertForbidden();
+        $this->get(route(RouteName::PETITION_EVENTS_WIZARD_CREATE, $params + ['type' => PetitionEventType::PETITION_RECEIVED->value]))
+            ->assertForbidden();
+        $this->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, $params))->assertForbidden();
+        $this->post(route(RouteName::PETITION_EVENTS_WIZARD_DELETE, $params + ['event' => $eventId]))->assertForbidden();
+        $this->post(route(RouteName::PETITION_EVENTS_WIZARD_STORE, $params))->assertForbidden();
+    }
+
+    #[Test]
+    public function testWizardIsForbiddenForArchivedPetition(): void
+    {
+        ['department' => $department, 'petition' => $petition] = $this->createPetitionSetup();
+        $petition->update(['archived_at' => now()]);
+
+        $user = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_WRITE)
+            ->fullyVerified()
+            ->create();
+
+        $this->beUser($user, true, $department)
+            ->post(route(RouteName::PETITION_EVENTS_WIZARD_STORE, [
+                'department' => $department,
+                'petition' => $petition,
+            ]))
+            ->assertForbidden();
     }
 }

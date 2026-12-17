@@ -714,6 +714,7 @@ final class AddPetitionEventRequestTest extends FeatureTestCase
     public function testTermDeadlineDeriveDurationForMeetingScheduled(): void
     {
         // "Commissiezitting bepaald" is alleen beschikbaar voor de teams in petition_events.department_availability
+        $this->travelTo(CarbonImmutable::parse('2026-03-02'));
         ['department' => $department, 'petition' => $petition] = $this->createPetitionSetup(PetitionVariant::BEZWAAR, ['slug' => 'team-c']);
 
         $user = User::factory()
@@ -736,8 +737,9 @@ final class AddPetitionEventRequestTest extends FeatureTestCase
                 duration: 30,
             )));
 
-        $eventDate = now()->addDays(5)->toDateString();
-        $termDeadline = now()->addDays(19)->toDateString(); // 14 days after event date
+        // The decision period ends on Wednesday 2026-05-13; the agreed Wednesday 05-20 is 75 days after Friday 03-06.
+        $eventDate = '2026-03-06';
+        $termDeadline = '2026-05-20';
 
         $response = $this->beUser($user, true, $department)
             ->post(route(RouteName::PETITION_EVENTS_WIZARD_SUBMIT_FORM, [
@@ -755,7 +757,7 @@ final class AddPetitionEventRequestTest extends FeatureTestCase
         $events = Session::get($sessionKey);
         $this->assertNotNull($events);
         $lastEvent = $events->last();
-        $this->assertSame(14, $lastEvent->duration);
+        $this->assertSame(75, $lastEvent->duration);
     }
 
     /**

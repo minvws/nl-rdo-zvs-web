@@ -21,10 +21,17 @@ use function in_array;
 class PetitionParticularityCollector
 {
     public const string LABEL_NOTICE_OF_DEFAULT = 'IGS';
+
     public const string LABEL_SUSPENSION = 'Opschorting';
-    public const string LABEL_ADJOURNMENT = 'Aanhouding';
+
+    public const string LABEL_SPECIFIED_ADJOURNMENT = 'Gespecificeerde aanhouding';
+
+    public const string LABEL_UNSPECIFIED_ADJOURNMENT = 'Ongespecificeerde aanhouding';
+
     public const string LABEL_APPEAL_NOT_TIMELY = 'Uitspraak BNT';
+
     public const string LABEL_RECEIPT_APPEAL_NOT_TIMELY = 'Ontvangst BNT';
+
     public const string LABEL_ADJOURNMENT_LETTER = 'Verdaging';
 
     public const array SUSPENSION_TYPES = [
@@ -33,8 +40,7 @@ class PetitionParticularityCollector
         SuspensionType::CONSULTATION,
     ];
 
-    private const array ADJOURNMENT_TERM_TYPES = [
-        TermType::SPECIFIED_ADJOURNMENT,
+    private const array UNSPECIFIED_ADJOURNMENT_TERM_TYPES = [
         TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_EVENT,
         TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_WITHDRAWAL,
     ];
@@ -68,8 +74,15 @@ class PetitionParticularityCollector
             $labels[] = self::LABEL_SUSPENSION;
         }
 
-        if ($this->hasCurrentTermOfType($petition, self::ADJOURNMENT_TERM_TYPES, $today) || $this->hasFutureDraftTerm($petition, $today)) {
-            $labels[] = self::LABEL_ADJOURNMENT;
+        if ($this->hasCurrentTermOfType($petition, [TermType::SPECIFIED_ADJOURNMENT], $today)) {
+            $labels[] = self::LABEL_SPECIFIED_ADJOURNMENT;
+        }
+
+        if (
+            $this->hasCurrentTermOfType($petition, self::UNSPECIFIED_ADJOURNMENT_TERM_TYPES, $today)
+            || $this->hasFutureDraftTerm($petition, $today)
+        ) {
+            $labels[] = self::LABEL_UNSPECIFIED_ADJOURNMENT;
         }
 
         return $labels;
@@ -91,8 +104,12 @@ class PetitionParticularityCollector
             $labels[] = self::LABEL_SUSPENSION;
         }
 
-        if ($this->hasActiveAdjournmentEvent($events, $today) || $this->hasFutureDraftTerm($petition, $today)) {
-            $labels[] = self::LABEL_ADJOURNMENT;
+        if ($this->hasActiveSuspensionLetter($events, [SuspensionType::SPECIFIED_ADJOURNMENT], $today)) {
+            $labels[] = self::LABEL_SPECIFIED_ADJOURNMENT;
+        }
+
+        if ($this->hasOpenUnspecifiedAdjournmentEvent($events) || $this->hasFutureDraftTerm($petition, $today)) {
+            $labels[] = self::LABEL_UNSPECIFIED_ADJOURNMENT;
         }
 
         if ($this->hasRunningAppealNotTimelyTerm($events, $today)) {
@@ -174,12 +191,8 @@ class PetitionParticularityCollector
     /**
      * @param Collection<int, PetitionEvent> $events
      */
-    private function hasActiveAdjournmentEvent(Collection $events, CalendarDate $today): bool
+    private function hasOpenUnspecifiedAdjournmentEvent(Collection $events): bool
     {
-        if ($this->hasActiveSuspensionLetter($events, [SuspensionType::SPECIFIED_ADJOURNMENT], $today)) {
-            return true;
-        }
-
         return $this->hasEventOfType($events, PetitionEventType::UNSPECIFIED_ADJOURNMENT)
             && !$this->hasEventOfType($events, PetitionEventType::UNSPECIFIED_ADJOURNMENT_END);
     }

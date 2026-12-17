@@ -597,6 +597,30 @@ class PetitionTermControllerTest extends FeatureTestCase
         ]);
     }
 
+    public function testUpdateRequiresWritePermission(): void
+    {
+        $department = Department::factory()->create();
+        $petition = Petition::factory()->recycle($department)->create();
+        $petitionTerm = PetitionTerm::factory()->recycle($petition)->create([
+            'petition_id' => $petition->id,
+            'type' => $this->getRandomTermTypeWhereStartDateIsNotRecalculated(),
+        ]);
+        $durationBefore = $petitionTerm->duration_in_days;
+
+        $authUser = User::factory()->withPermissionsAndDepartment($department, Permission::PETITION_READ)->fullyVerified()->create();
+        $this->beUser($authUser, true, $department)
+            ->postByRoute(RouteName::DEPARTMENTS_PETITIONS_TERMS_UPDATE, [
+                'department' => $department,
+                'petition' => $petition,
+                'petitionTerm' => $petitionTerm,
+            ], [
+                'duration_in_days' => 99,
+            ])
+            ->assertForbidden();
+
+        $this->assertSame($durationBefore, $petitionTerm->refresh()->duration_in_days);
+    }
+
     public function testUpdateOfPenaltyWithEndDate(): void
     {
         $startDate = $this->faker->calendarDate();

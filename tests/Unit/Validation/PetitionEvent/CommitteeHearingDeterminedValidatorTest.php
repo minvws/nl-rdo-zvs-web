@@ -90,7 +90,42 @@ class CommitteeHearingDeterminedValidatorTest extends TestCase
     }
 
     #[Test]
-    public function testItFailsWhenDateIsInDecisionPeriodButAfterStatutoryTerm(): void
+    public function testItPassesAfterTheFirstSixWeeksArt710Lid1Awb(): void
+    {
+        // The first term ends on 2026-04-30; with the commissiezitting it runs from 05-01 to Thursday 06-11.
+        $state = $this->state([
+            $this->event(PetitionEventType::RECEIPT_OF_OBJECTION, '2026-04-01', 29),
+        ]);
+
+        $this->assertTrue($this->validateOn('2026-05-05', $state)->isValid());
+        $this->assertTrue($this->validateOn('2026-06-11', $state)->isValid());
+    }
+
+    #[Test]
+    public function testItPassesInTheTermOfAVerdagingUpToTheEndOfTheTermItMakes(): void
+    {
+        // The first term ends on 2026-04-30 and the commissiezitting makes it run to Thursday 06-11.
+        // The verdaging follows from 06-12 to 06-25, so a commissiezitting in it comes too late.
+        $state = $this->state([
+            $this->event(PetitionEventType::RECEIPT_OF_OBJECTION, '2026-04-01', 29),
+            $this->event(PetitionEventType::ADJOURNMENT, '2026-04-10', 14),
+        ]);
+
+        $this->assertTrue($this->validateOn('2026-05-01', $state)->isValid());
+        $this->assertTrue($this->validateOn('2026-05-15', $state)->isValid());
+        $this->assertTrue($this->validateOn('2026-06-11', $state)->isValid());
+        $this->assertSame(
+            [
+                'date' => __('term.validation.common.date_after_statutory_term', [
+                    'event' => PetitionEventType::COMMITTEE_HEARING_DETERMINED->label(),
+                ]),
+            ],
+            $this->validateOn('2026-06-12', $state)->getErrors(),
+        );
+    }
+
+    #[Test]
+    public function testItPassesInTheDecisionPeriodAfterAnUnspecifiedAdjournment(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-05-10'));
 
@@ -112,15 +147,7 @@ class CommitteeHearingDeterminedValidatorTest extends TestCase
             ),
         ]);
 
-        $this->assertTrue($this->validateOn('2026-04-30', $state)->isValid());
-        $this->assertSame(
-            [
-                'date' => __('term.validation.common.date_after_statutory_term', [
-                    'event' => PetitionEventType::COMMITTEE_HEARING_DETERMINED->label(),
-                ]),
-            ],
-            $this->validateOn('2026-05-01', $state)->getErrors(),
-        );
+        $this->assertTrue($this->validateOn('2026-05-01', $state)->isValid());
     }
 
     /**
@@ -131,6 +158,24 @@ class CommitteeHearingDeterminedValidatorTest extends TestCase
         return new DerivedState()
             ->withUnspecifiedAdjournmentMode(UnspecifiedAdjournmentMode::CONTINUES_TERMS)
             ->addEvents(collect($events));
+    }
+
+    #[Test]
+    public function testItIgnoresTheSubmittedDurationWhenCheckingTheDate(): void
+    {
+        // The statutory limit is 2026-06-11; a duration of 730 days must not move it.
+        $state = $this->state([
+            $this->event(PetitionEventType::RECEIPT_OF_OBJECTION, '2026-04-01', 29),
+        ]);
+
+        $result = PetitionEventRules::validate(
+            PetitionEventType::COMMITTEE_HEARING_DETERMINED,
+            $this->event(PetitionEventType::COMMITTEE_HEARING_DETERMINED, '2027-01-15', 730),
+            $state,
+        );
+
+        $this->assertFalse($result->isValid());
+        $this->assertArrayHasKey('date', $result->getErrors());
     }
 
     private function validateOn(string $date, DerivedState $state): ValidationResult

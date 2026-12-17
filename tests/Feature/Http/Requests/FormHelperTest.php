@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Http\Requests;
 
 use App\Http\Requests\FormHelper;
+use Illuminate\Contracts\Session\Session;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Mockery\MockInterface;
@@ -75,6 +76,20 @@ class FormHelperTest extends FeatureTestCase
 
         $formHelper = $this->getFormHelper();
         $this->assertEquals($oldValue, $formHelper->old($key, $default));
+    }
+
+    #[Test]
+    public function testOldWhenSubmittedEmptyDoesNotReturnDefault(): void
+    {
+        $key = $this->faker->word();
+        $default = $this->faker->word();
+
+        $request = $this->app->make(Request::class);
+        $session = $this->app->make(Session::class);
+        $session->flashInput([$key => null]);
+        $request->setLaravelSession($session);
+
+        $this->assertNull((new FormHelper($request))->old($key, $default));
     }
 
     #[Test]

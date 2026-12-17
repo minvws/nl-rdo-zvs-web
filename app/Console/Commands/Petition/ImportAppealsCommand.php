@@ -617,8 +617,8 @@ class ImportAppealsCommand extends Command
             }
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
-            $this->error(sprintf('Error importing Excel file: %s', $e->getMessage()));
+        } catch (Throwable $throwable) {
+            $this->error(sprintf('Error importing Excel file: %s', $throwable->getMessage()));
 
             return self::FAILURE;
         }
@@ -699,9 +699,9 @@ class ImportAppealsCommand extends Command
             $this->info(sprintf('Rollback completed. Deleted %d total records', $deletedCount));
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
+        } catch (Throwable $throwable) {
             DB::rollBack();
-            $this->error(sprintf('Rollback failed: %s', $e->getMessage()));
+            $this->error(sprintf('Rollback failed: %s', $throwable->getMessage()));
 
             return self::FAILURE;
         }
@@ -747,8 +747,8 @@ class ImportAppealsCommand extends Command
                 'Loaded %d jurist email mappings from file',
                 count($this->juristEmailMapping),
             ));
-        } catch (Throwable $e) {
-            $this->warn(sprintf('Failed to load jurist email mapping: %s', $e->getMessage()));
+        } catch (Throwable $throwable) {
+            $this->warn(sprintf('Failed to load jurist email mapping: %s', $throwable->getMessage()));
         }
     }
 }

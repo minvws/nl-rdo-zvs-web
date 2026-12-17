@@ -15,6 +15,7 @@ use App\ValueObjects\PenaltyData;
 use App\ValueObjects\PetitionEventData;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\FeatureTestCase;
 
@@ -425,13 +426,38 @@ class DerivedStateTest extends FeatureTestCase
         $derivedState = new DerivedState();
         $calendar = $derivedState->addEvents($events)->buildCalendar()->getCalendar();
 
-        $day = $calendar->findDay(CalendarDate::create('2025-02-03'));
+        // The suspended days move the agreed date to Saturday 02-01; the ATW does not move an agreed date.
+        $day = $calendar->findDay(CalendarDate::create('2025-02-01'));
         $this->assertTrue($day->applicableTerm === TermType::DECISION_PERIOD->value);
         $this->assertTrue($day->isDeadline);
 
         $day = $calendar->findDay(CalendarDate::create('2025-02-15'));
         $this->assertTrue($day->applicableTerm === TermType::PENALTY_PERIOD->value);
         $this->assertEquals(45, $day->penaltyTodayInEuros);
+    }
+
+    public function testWithEventLeavesTheStateItself(): void
+    {
+        $receipt = new PetitionEventData(
+            type: PetitionEventType::RECEIPT_OF_OBJECTION,
+            date: CalendarDate::create('2025-01-01'),
+            createdAt: CarbonImmutable::now(),
+            duration: 2,
+        );
+        $verdaging = new PetitionEventData(
+            type: PetitionEventType::ADJOURNMENT,
+            date: CalendarDate::create('2025-01-02'),
+            createdAt: CarbonImmutable::now(),
+            duration: 2,
+        );
+        $derivedState = new DerivedState()->addEvents(collect([$receipt]))->buildCalendar();
+
+        $withTheEvent = $derivedState->withEvent($verdaging)->buildCalendar();
+
+        $this->assertSame([$receipt, $verdaging], $withTheEvent->getEvents()->all());
+        $this->assertSame([$receipt], $derivedState->getEvents()->all());
+        $this->assertNotNull($withTheEvent->findDay(CalendarDate::create('2025-01-06')));
+        $this->assertNull($derivedState->findDay(CalendarDate::create('2025-01-06')));
     }
 
     public function testBezwaartermijnHasDeadline(): void
@@ -711,6 +737,52 @@ class DerivedStateTest extends FeatureTestCase
         $calendar = $derivedState->getCalendar();
         $derivedState->addEvents($this->suspensionWithAdjournment())->buildCalendar();
         $this->assertNotSame($calendar, $derivedState->getCalendar());
+    }
+
+    #[DataProvider('receiptTypeProvider')]
+    public function testDateOfEntryIsTheDateOfTheReceiptEvent(PetitionEventType $receiptType): void
+    {
+        $events = collect([
+            new PetitionEventData(
+                type: PetitionEventType::PRIMARY_DECISION,
+                date: CalendarDate::create('2025-01-13'),
+                createdAt: CarbonImmutable::now(),
+            ),
+            new PetitionEventData(
+                type: $receiptType,
+                date: CalendarDate::create('2025-02-20'),
+                createdAt: CarbonImmutable::now(),
+            ),
+        ]);
+
+        $dateOfEntry = new DerivedState()->addEvents($events)->dateOfEntry();
+
+        $this->assertSame('2025-02-20', $dateOfEntry?->toDateString());
+    }
+
+    public function testDateOfEntryIsNullWithoutAReceiptEvent(): void
+    {
+        $events = collect([
+            new PetitionEventData(
+                type: PetitionEventType::PRIMARY_DECISION,
+                date: CalendarDate::create('2025-01-13'),
+                createdAt: CarbonImmutable::now(),
+            ),
+        ]);
+
+        $this->assertNull(new DerivedState()->addEvents($events)->dateOfEntry());
+    }
+
+    /**
+     * @return iterable<string, array{PetitionEventType}>
+     */
+    public static function receiptTypeProvider(): iterable
+    {
+        foreach (PetitionEventType::cases() as $type) {
+            if ($type->isReceipt()) {
+                yield $type->value => [$type];
+            }
+        }
     }
 
     /**

@@ -487,4 +487,43 @@ class PetitionEventDataTest extends TestCase
             withdrawalDuration: 21,
         );
     }
+
+    #[Test]
+    public function itKeepsTheCourtRulingReferenceOnAReceiptOfAppealNotTimely(): void
+    {
+        $event = new PetitionEventData(
+            type: PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+            date: CalendarDate::create('2025-01-15'),
+            createdAt: CarbonImmutable::now(),
+            courtRulingReference: 'ECLI:NL:RBDHA:2025:1234',
+        );
+
+        $this->assertSame('ECLI:NL:RBDHA:2025:1234', $event->courtRulingReference);
+        $this->assertSame('ECLI:NL:RBDHA:2025:1234', $event->toArray()['court_ruling_reference']);
+    }
+
+    #[Test]
+    public function itAllowsAReceiptOfAppealNotTimelyWithoutCourtRulingReference(): void
+    {
+        $event = new PetitionEventData(
+            type: PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+            date: CalendarDate::create('2025-01-15'),
+            createdAt: CarbonImmutable::now(),
+        );
+
+        $this->assertArrayNotHasKey('court_ruling_reference', $event->toArray());
+    }
+
+    #[Test]
+    public function itRejectsACourtRulingReferenceOnAnyOtherEventType(): void
+    {
+        $this->expectException(InvalidPetitionEventData::class);
+
+        new PetitionEventData(
+            type: PetitionEventType::APPEAL_DECISION_NOT_TIMELY,
+            date: CalendarDate::create('2025-01-15'),
+            createdAt: CarbonImmutable::now(),
+            courtRulingReference: 'ECLI:NL:RBDHA:2025:1234',
+        );
+    }
 }

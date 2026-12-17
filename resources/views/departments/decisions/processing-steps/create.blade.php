@@ -60,7 +60,7 @@
                         name="deadline_at"
                         aria-describedby="deadline_at-error"
                         @if ($errors->has("deadline_at")) aria-invalid="true" @endif
-                        value="{{ old('deadline_at') ?? now()->format('Y-m-d') }}" />
+                        value="{{ old('deadline_at', now()->format('Y-m-d')) }}" />
                 </div>
 
                 <div class="form-group">

@@ -40,7 +40,7 @@ class MakeUserAdministratorCommand extends Command
     private function askEmail(): string
     {
         $textPrompt = new TextPrompt(
-            label: 'Give the user\'s email address',
+            label: "Give the user's email address",
             validate: [
                 'email',
                 'required',

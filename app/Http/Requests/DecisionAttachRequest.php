@@ -20,6 +20,7 @@ class DecisionAttachRequest extends FormRequest
             'reference' => ['required', 'string', 'exists:decisions'],
         ];
     }
+
     /**
      * Lowercase the reference before validation rules are applied.
      */

@@ -12,6 +12,7 @@ use App\ValueObjects\CalendarDate;
 class PetitionTermRecalculationService
 {
     private PetitionTermCollection $suspensions;
+
     private PetitionTermCollection $petitionTermsToArrange;
 
     public function __construct(

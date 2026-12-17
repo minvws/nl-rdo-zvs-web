@@ -36,6 +36,7 @@ readonly class PetitionEventData
         public ?HearingForm $hearingForm = null,
         public ?string $reasoning = null,
         public ?int $withdrawalDuration = null,
+        public ?string $courtRulingReference = null,
         ?UuidInterface $id = null,
     ) {
         $this->id = $id ?? Uuid::uuid7();
@@ -44,7 +45,7 @@ readonly class PetitionEventData
     }
 
     /**
-     * @return array{type: string, date: string, duration: int|null, penalties?: array<int, array{amount: int, duration: int}>, suspension_type?: string|null, result_type?: string|null, hearing_form?: string|null, reasoning?: string|null, withdrawal_duration?: int|null, created_at: CarbonImmutable}
+     * @return array{type: string, date: string, duration: int|null, penalties?: array<int, array{amount: int, duration: int}>, suspension_type?: string|null, result_type?: string|null, hearing_form?: string|null, reasoning?: string|null, withdrawal_duration?: int|null, court_ruling_reference?: string|null, created_at: CarbonImmutable}
      */
     public function toArray(): array
     {
@@ -81,9 +82,31 @@ readonly class PetitionEventData
             $data['withdrawal_duration'] = $this->withdrawalDuration;
         }
 
+        if ($this->courtRulingReference !== null) {
+            $data['court_ruling_reference'] = $this->courtRulingReference;
+        }
+
         $data['created_at'] = $this->createdAt;
 
         return $data;
+    }
+
+    public function withDuration(?int $duration): self
+    {
+        return new self(
+            type: $this->type,
+            date: $this->date,
+            createdAt: $this->createdAt,
+            duration: $duration,
+            penalties: $this->penalties,
+            suspensionType: $this->suspensionType,
+            resultType: $this->resultType,
+            hearingForm: $this->hearingForm,
+            reasoning: $this->reasoning,
+            withdrawalDuration: $this->withdrawalDuration,
+            courtRulingReference: $this->courtRulingReference,
+            id: $this->id,
+        );
     }
 
     private function validateDomainRules(): void
@@ -110,6 +133,10 @@ readonly class PetitionEventData
 
         if ($this->withdrawalDuration !== null && !$this->type->hasWithdrawalDuration()) {
             throw InvalidPetitionEventData::withdrawalDurationNotAllowed($this->type);
+        }
+
+        if ($this->courtRulingReference !== null && !$this->type->hasCourtRulingReference()) {
+            throw InvalidPetitionEventData::courtRulingReferenceNotAllowed($this->type);
         }
     }
 }

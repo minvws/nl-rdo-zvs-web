@@ -16,6 +16,7 @@ use function strtoupper;
 class ContactPersistRequest extends FormRequest
 {
     private const string MAX_LENGTH_SMALL = 'max:20';
+
     private const string DUTCH_POSTAL_CODE_REGEX = '/^(?:[1-9]\d{3} ?(?:[A-RT-Z][A-Z]|S[BCE-RT-Z]))$/i';
 
     /**

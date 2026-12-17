@@ -45,6 +45,22 @@ enum PetitionEventType: string
     case RECEIPT_OF_REVISED_DECISION = 'receipt_of_revised_decision';
 
     /**
+     * The event that starts a petition. Its date is the date of entry of the petition.
+     */
+    public function isReceipt(): bool
+    {
+        return match ($this) {
+            self::RECEIPT_OF_OBJECTION,
+            self::PETITION_RECEIVED,
+            self::RECEIPT_OF_COMPLAINT,
+            self::RECEIPT_OF_OPPOSITION,
+            self::RECEIPT_OF_CIVIL_PROCEEDING,
+            self::RECEIPT_OF_REVISED_DECISION => true,
+            default => false,
+        };
+    }
+
+    /**
      * @codeCoverageIgnore pure config mapping, no business logic to test
      */
     public function hasEndDate(): bool
@@ -88,6 +104,27 @@ enum PetitionEventType: string
     public function hasWithdrawalDuration(): bool
     {
         return $this === self::UNSPECIFIED_ADJOURNMENT;
+    }
+
+    /**
+     * The number of days that the law fixes for the term this event makes, or null when the event has no such term.
+     * It is never taken from the request: a "commissiezitting" adds six fixed weeks to the statutory decision term
+     * (art. 7:10 lid 1 Awb).
+     */
+    public function statutoryDuration(): ?int
+    {
+        return match ($this) {
+            self::COMMITTEE_HEARING_DETERMINED => 42,
+            default => null,
+        };
+    }
+
+    /**
+     * The reference of the court ruling ("kenmerk rechterlijke uitspraak") on which a BNT is based.
+     */
+    public function hasCourtRulingReference(): bool
+    {
+        return $this === self::RECEIPT_APPEAL_NOT_TIMELY;
     }
 
     public function hasPenalties(?PetitionVariant $petitionType = null): bool

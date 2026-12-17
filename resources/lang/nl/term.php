@@ -175,6 +175,8 @@ return [
             'date_not_allowed_in_term' => ':event is niet toegestaan tijdens :term',
             'date_must_be_in_term' => ':event kan alleen worden toegevoegd binnen de :term',
             'date_after_statutory_term' => ':event kan niet worden toegevoegd na de wettelijke beslistermijn',
+            'agreed_date_not_after_decision_period' => 'De overeengekomen datum moet na de huidige laatste dag van de beslistermijn (:deadline) liggen',
+            'agreed_date_not_a_working_day' => 'De overeengekomen datum mag niet in het weekend of op een feestdag vallen',
             'date_already_in_suspension' => 'Er is al een actieve opschortingsperiode op deze datum',
             'date_must_be_after_decision_period' => 'De datum van :event moet na het verlopen van de beslistermijn (:deadline) liggen',
             'date_must_be_after_dependency' => 'De datum van :event moet na de datum van :dependency liggen',

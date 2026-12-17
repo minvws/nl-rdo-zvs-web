@@ -18,6 +18,7 @@ use Webmozart\Assert\Assert;
 class CalendarDate implements JsonSerializable, Stringable // NOSONAR
 {
     public const string DEFAULT_STRING_FORMAT = 'Y-m-d';
+
     private const string DEFAULT_TIMEZONE = 'utc';
 
     private CarbonInterface $date;

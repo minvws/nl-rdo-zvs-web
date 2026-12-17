@@ -4,18 +4,28 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Http\Controllers\Petition;
 
+use App\Actions\PetitionEvent\UpdatePetitionTotalsFromEventsAction;
 use App\Enums\Authorization\Permission;
 use App\Enums\OptionalFormFieldSetting;
+use App\Enums\PetitionEventType;
 use App\Enums\PetitionVariant;
+use App\Enums\ResultType;
 use App\Enums\RouteName;
+use App\Facades\DisplayDate;
 use App\Models\Department;
 use App\Models\Petition;
+use App\Models\PetitionEvent;
 use App\Models\PetitionType;
 use App\Models\User;
+use App\ValueObjects\CalendarDate;
+use Carbon\CarbonImmutable;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\Feature\FeatureTestCase;
 use Tests\Helpers\ConfigHelper;
 
 use function __;
+use function app;
 use function sprintf;
 
 class PetitionPropertiesControllerTest extends FeatureTestCase
@@ -514,5 +524,132 @@ class PetitionPropertiesControllerTest extends FeatureTestCase
             'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
             'petition_category_id' => OptionalFormFieldSetting::EXCLUDED,
         ]);
+    }
+
+    #[TestWith([ResultType::FINAL_DECISION])]
+    #[TestWith([ResultType::FORWARDED])]
+    public function testShowStopsCountingOnTheDateTheCaseWasHandled(ResultType $resultType): void
+    {
+        CarbonImmutable::setTestNow('2025-06-01');
+        $petition = Petition::factory()->create([
+            'date_of_entry' => '2025-01-01',
+            'deadline_decision_period' => '2025-03-01',
+        ]);
+        PetitionEvent::factory()->for($petition)->create([
+            'type' => PetitionEventType::FINAL_RESULT,
+            'date' => '2025-03-11',
+            'result_type' => $resultType,
+        ]);
+
+        $this->showProperties($petition)
+            ->assertSeeInOrder(['<dt>' . __('term.days_in_progress') . '</dt>', '<dd>69</dd>'], false)
+            ->assertSeeInOrder(['<dt>' . __('petition.days_outside_legal_term') . '</dt>', '<dd>10</dd>'], false);
+    }
+
+    public function testShowKeepsCountingUntilTodayWhileTheCaseWithEventsIsOpen(): void
+    {
+        CarbonImmutable::setTestNow('2025-06-01');
+        $petition = Petition::factory()->create(['deadline_decision_period' => '2025-05-22']);
+        PetitionEvent::factory()->for($petition)->create();
+
+        $this->showProperties($petition)
+            ->assertSeeInOrder(['<dt>' . __('petition.days_outside_legal_term') . '</dt>', '<dd>10</dd>'], false);
+    }
+
+    public function testShowOnlyTheDaysInProgressForACaseHandledWithinTheTerm(): void
+    {
+        CarbonImmutable::setTestNow('2025-06-01');
+        $petition = Petition::factory()->create();
+        PetitionEvent::factory()->for($petition)->create([
+            'type' => PetitionEventType::RECEIPT_OF_OBJECTION,
+            'date' => '2025-01-02',
+            'duration' => 42,
+        ]);
+        PetitionEvent::factory()->for($petition)->create([
+            'type' => PetitionEventType::FINAL_RESULT,
+            'date' => '2025-01-20',
+            'duration' => null,
+            'result_type' => ResultType::FINAL_DECISION,
+        ]);
+        app(UpdatePetitionTotalsFromEventsAction::class)->execute($petition);
+
+        $this->showProperties($petition->refresh())
+            ->assertSeeInOrder(['<dt>' . __('term.days_in_progress') . '</dt>', '<dd>18</dd>'], false)
+            ->assertDontSee(__('petition.days_within_legal_term'))
+            ->assertDontSee(__('petition.days_outside_legal_term'));
+    }
+
+    public function testShowDisplaysTheDateOfTheReceiptEvent(): void
+    {
+        $petition = Petition::factory()->create(['date_of_entry' => '2025-01-01']);
+        PetitionEvent::factory()->for($petition)->create([
+            'type' => PetitionEventType::RECEIPT_OF_OBJECTION,
+            'date' => '2025-02-03',
+        ]);
+
+        $this->showProperties($petition)
+            ->assertSee(DisplayDate::date(CalendarDate::create('2025-02-03')))
+            ->assertDontSee(DisplayDate::date(CalendarDate::create('2025-01-01')));
+    }
+
+    #[TestWith([PetitionEventType::RECEIPT_OF_OBJECTION])]
+    #[TestWith([PetitionEventType::PRIMARY_DECISION])]
+    public function testDateOfEntryCannotBeChangedWithTermEngineV2(PetitionEventType $eventType): void
+    {
+        $department = Department::factory()->create();
+        $petition = Petition::factory()->recycle($department)->create(['date_of_entry' => '2025-01-01']);
+        PetitionEvent::factory()->for($petition)->create([
+            'type' => $eventType,
+            'date' => '2025-01-01',
+        ]);
+        ConfigHelper::set(sprintf('petition_variant.%s.optional_form_fields', $petition->petitionType->type->value), [
+            'name' => OptionalFormFieldSetting::OPTIONAL,
+            'description' => OptionalFormFieldSetting::OPTIONAL,
+            'date_appealed_decision' => OptionalFormFieldSetting::EXCLUDED,
+            'decision_period_weeks' => OptionalFormFieldSetting::EXCLUDED,
+            'revised_decision_reason' => OptionalFormFieldSetting::EXCLUDED,
+            'petition_category_id' => OptionalFormFieldSetting::OPTIONAL,
+        ]);
+        $authUser = User::factory()
+            ->withPermissionsAndDepartment($department, Permission::PETITION_READ, Permission::PETITION_WRITE)
+            ->fullyVerified()
+            ->create();
+        $parameters = ['department' => $department, 'petition' => $petition];
+
+        $this->beUser($authUser, true, $department)
+            ->getByRoute(RouteName::DEPARTMENTS_PETITIONS_PROPERTIES_EDIT, $parameters)
+            ->assertOk()
+            ->assertDontSee('name="date_of_entry"', false);
+
+        $this->beUser($authUser, true, $department)
+            ->postByRoute(RouteName::DEPARTMENTS_PETITIONS_PROPERTIES_UPDATE, $parameters, [
+                'name' => 'name',
+                'petition_category_id' => $petition->petition_category_id->toString(),
+                'date_of_entry' => '2025-02-03',
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertSame('2025-01-01', $petition->refresh()->date_of_entry->toDateString());
+
+        // The timeline item of this update has no date of entry.
+        $this->beUser($authUser, true, $department)
+            ->getByRoute(RouteName::DEPARTMENTS_PETITIONS_SHOW, $parameters)
+            ->assertOk();
+    }
+
+    private function showProperties(Petition $petition): TestResponse
+    {
+        $authUser = User::factory()
+            ->withPermissionsAndDepartment($petition->department, Permission::PETITION_READ)
+            ->fullyVerified()
+            ->create();
+
+        return $this->beUser($authUser, true, $petition->department)
+            ->getByRoute(RouteName::DEPARTMENTS_PETITIONS_PROPERTIES_SHOW, [
+                'department' => $petition->department,
+                'petition' => $petition,
+            ])
+            ->assertOk();
     }
 }

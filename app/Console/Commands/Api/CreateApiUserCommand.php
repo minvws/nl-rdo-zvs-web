@@ -47,8 +47,8 @@ class CreateApiUserCommand extends Command
             $this->warn("Remember to store these credentials securely!");
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
-            $this->error("Error creating API user: " . $e->getMessage());
+        } catch (Throwable $throwable) {
+            $this->error("Error creating API user: " . $throwable->getMessage());
 
             return self::FAILURE;
         }

@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class PetitionEventCollection extends Collection
 {
+    public function receipt(): ?PetitionEvent
+    {
+        return $this->first(static fn(PetitionEvent $event): bool => $event->type->isReceipt());
+    }
+
     public function finalResult(?ResultType $resultType = null): ?PetitionEvent
     {
         $finalResults = $this->where('type', PetitionEventType::FINAL_RESULT);

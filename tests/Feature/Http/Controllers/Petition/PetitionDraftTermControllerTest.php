@@ -242,6 +242,21 @@ class PetitionDraftTermControllerTest extends FeatureTestCase
         ]);
     }
 
+    public function testUpdateDraftTermRequiresWritePermission(): void
+    {
+        $authUser = User::factory()->withPermissionsAndDepartment($this->department, Permission::PETITION_READ)->fullyVerified()->create();
+
+        $this->beUser($authUser, true, $this->department)
+            ->post(route(RouteName::DEPARTMENTS_PETITIONS_DRAFT_TERM_UPDATE, [
+                'department' => $this->department->slug,
+                'petition' => $this->petition,
+            ]), [
+                'description' => $this->testDescription,
+                'days_after_event' => 10,
+            ])
+            ->assertForbidden();
+    }
+
     public function testUpdateDraftTermWithValidData(): void
     {
         $calculatedDraftTermStartDate = $this->termEndDate->addDay();

@@ -73,7 +73,9 @@
                             <textarea
                                 class="form-control"
                                 id="description"
-                                name="description"></textarea>
+                                name="description"
+                                >{{ old('description') }}</textarea
+                            >
                         </div>
                     @endif
 

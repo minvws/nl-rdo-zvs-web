@@ -9,11 +9,12 @@
     $selectedEventType = old('event_type', request()->query('event_type', $notificationRule?->event_type->value));
     $selectedAnchor = old('anchor', request()->query('anchor', $notificationRule?->anchor->value));
     $selectedTiming = old('timing', $notificationRule?->timing()->value);
-    $selectedRecipients = old(
-        'recipients',
-        $notificationRule?->recipients->map(static fn (NotificationRuleRecipient $recipient): string => $recipient->value)->all()
-            ?? [NotificationRuleRecipient::PRIMARY_ASSIGNEE->value],
-    );
+    // With every checkbox unchecked 'recipients' is not submitted at all. After a submit that means
+    // none are selected, so the saved or default recipients only apply when there is no old input.
+    $selectedRecipients = session()->hasOldInput()
+        ? old('recipients', [])
+        : $notificationRule?->recipients->map(static fn (NotificationRuleRecipient $recipient): string => $recipient->value)->all()
+            ?? [NotificationRuleRecipient::PRIMARY_ASSIGNEE->value];
     $eventTypeHasEnd = NotificationRuleAnchorResolver::hasEndDate(PetitionEventType::tryFrom((string) $selectedEventType));
 @endphp
 

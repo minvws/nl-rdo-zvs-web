@@ -135,7 +135,7 @@ Feestdag Bewerken Naam Aanpassen
     [Documentation]    Feestdag bewerken. Naam aanpassen van 'Eerste kerstdag'
     [Tags]    tc_reg_beheer_06
     Go To    /admin/public-holidays
-    Click    th >> text="Eerste Kerstdag" >> ..
+    Click    th >> text="Eerste Kerstdag" >> .. >> nth=0
     Get Element By Role    heading    name=Feestdag bewerken
     Type Text    id=name    1e kerstdag
     ${save}    Get Element By Role    button    name=Feestdag bewerken

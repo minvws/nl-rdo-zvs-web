@@ -421,6 +421,21 @@ class DecisionControllerTest extends FeatureTestCase
     }
 
     #[Test]
+    public function showPropertiesNotAllowed(): void
+    {
+        $department = Department::factory()->create();
+        $decision = Decision::factory()->recycle($department)->create();
+
+        $authUser = User::factory()->withPermissionsAndDepartment(null)->fullyVerified()->create();
+        $this->beUser($authUser)
+            ->getByRoute(RouteName::DEPARTMENTS_DECISIONS_PROPERTIES, [
+                'department' => $department,
+                'decision' => $decision,
+            ])
+            ->assertForbidden();
+    }
+
+    #[Test]
     public function indexNotAllowed(): void
     {
         $department = Department::factory()->create();

@@ -12,6 +12,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 class ExcelDate
 {
     public const string DATE_FORMAT = 'dd-mm-yyyy';
+
     public const string DATETIME_FORMAT = 'dd-mm-yyyy hh:mm';
 
     public static function fromCalendarDate(?CalendarDate $date): ?float

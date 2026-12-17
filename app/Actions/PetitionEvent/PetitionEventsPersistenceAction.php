@@ -26,7 +26,7 @@ readonly class PetitionEventsPersistenceAction
     }
 
     /**
-     * @param array<int, array{type: string, date: string, duration?: int|null, penalties?: array<int, array{amount: int, duration: int}>, suspension_type?: string|null, result_type?: string|null, hearing_form?: string|null, reasoning?: string|null, withdrawal_duration?: int|null, created_at: mixed}> $petitionEventDataArray
+     * @param array<int, array{type: string, date: string, duration?: int|null, penalties?: array<int, array{amount: int, duration: int}>, suspension_type?: string|null, result_type?: string|null, hearing_form?: string|null, reasoning?: string|null, withdrawal_duration?: int|null, court_ruling_reference?: string|null, created_at: mixed}> $petitionEventDataArray
      *
      * @throws Throwable
      */
@@ -49,7 +49,7 @@ readonly class PetitionEventsPersistenceAction
     }
 
     /**
-     * @param array<int, array{type: string, date: string, duration?: int|null, penalties?: array<int, array{amount: int, duration: int}>, suspension_type?: string|null, result_type?: string|null, hearing_form?: string|null, reasoning?: string|null, withdrawal_duration?: int|null, created_at: mixed}> $petitionEventDataArray
+     * @param array<int, array{type: string, date: string, duration?: int|null, penalties?: array<int, array{amount: int, duration: int}>, suspension_type?: string|null, result_type?: string|null, hearing_form?: string|null, reasoning?: string|null, withdrawal_duration?: int|null, court_ruling_reference?: string|null, created_at: mixed}> $petitionEventDataArray
      * @param EloquentCollection<int, PetitionEvent> $previousEvents
      * @param EloquentCollection<int, PetitionEvent> $createdEvents
      */

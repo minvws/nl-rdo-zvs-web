@@ -8,12 +8,13 @@ use App\Enums\AdjournmentEndReason;
 use App\Enums\DecisionPeriodType;
 use App\Enums\PetitionEventType;
 use App\Enums\TermType;
-use App\Facades\LegalTermDeadlineCalculator;
 use App\ValueObjects\CalendarDate;
 use App\ValueObjects\EventCalendar;
 use App\ValueObjects\EventCalendarDay;
 use App\ValueObjects\PetitionEventData;
 use Illuminate\Support\Collection;
+
+use function in_array;
 
 /**
  * An unspecified adjournment ("ongespecificeerde aanhouding") for departments on
@@ -27,7 +28,9 @@ use Illuminate\Support\Collection;
  *
  * Ending it may extend the decision term. A new term starts on the day it ends, using the day
  * count registered for how it ended. It only replaces the original term when its last day falls
- * after the original one; the original term and its last day are then kept visible as such.
+ * after the original one; the original term and its last day are then kept visible as such. The
+ * parties agreed on that day count (art. 7:10 lid 4 Awb), so the Algemene termijnenwet does not
+ * move its last day.
  */
 class ContinuingUnspecifiedAdjournmentPeriodGenerator implements PeriodGeneratorInterface
 {
@@ -124,7 +127,7 @@ class ContinuingUnspecifiedAdjournmentPeriodGenerator implements PeriodGenerator
         }
 
         $startDate = $this->newTermStartDate($calendar, $end->date);
-        $newDeadline = LegalTermDeadlineCalculator::calculate($startDate->addDays($term - 1));
+        $newDeadline = $startDate->addDays($term - 1);
 
         if ($originalDeadline instanceof CalendarDate && !$newDeadline->greaterThan($originalDeadline)) {
             return;
@@ -142,8 +145,9 @@ class ContinuingUnspecifiedAdjournmentPeriodGenerator implements PeriodGenerator
     }
 
     /**
-     * A last day set by an extending event or an earlier adjournment is not the statutory one, so
-     * an adjournment that extends the term again leaves it unlabelled.
+     * A last day set by a "verdaging", an "afspraak" or an earlier adjournment is not the statutory
+     * one, so an adjournment that extends the term again leaves it unlabelled. A "commissiezitting"
+     * makes the statutory term longer, so its last day is the statutory one.
      */
     private function isStatutoryDeadline(EventCalendar $calendar, ?CalendarDate $deadline): bool
     {
@@ -151,7 +155,11 @@ class ContinuingUnspecifiedAdjournmentPeriodGenerator implements PeriodGenerator
             return false;
         }
 
-        return $calendar->findDay($deadline)?->decisionPeriodType === DecisionPeriodType::STATUTORY;
+        return in_array(
+            $calendar->findDay($deadline)?->decisionPeriodType,
+            [DecisionPeriodType::STATUTORY, DecisionPeriodType::COMMITTEE_HEARING],
+            true,
+        );
     }
 
     /**
@@ -224,49 +232,9 @@ class ContinuingUnspecifiedAdjournmentPeriodGenerator implements PeriodGenerator
                 'isATW' => false,
                 'isFirstDayOfBudget' => $dayIndex === 0,
                 'isLastDayOfBudget' => $dayIndex === $term - 1,
-                'isDeadline' => false,
+                'isDeadline' => $dayIndex === $term - 1,
             ]);
         }
-
-        $this->markDeadline($calendar, $startDate->addDays($term - 1), $type);
-    }
-
-    private function markDeadline(EventCalendar $calendar, CalendarDate $proposedDeadline, DecisionPeriodType $type): void
-    {
-        $actualDeadline = LegalTermDeadlineCalculator::calculate($proposedDeadline);
-
-        if ($proposedDeadline->equals($actualDeadline)) {
-            $calendar->upsertDay($proposedDeadline, ['isDeadline' => true]);
-
-            return;
-        }
-
-        $calendar->upsertDay($proposedDeadline, [
-            'applicableTerm' => TermType::DECISION_PERIOD->value,
-            'decisionPeriodType' => $type,
-            'isATW' => true,
-            'isLastDayOfBudget' => false,
-        ]);
-
-        $currentDate = $proposedDeadline->addDay();
-        while ($currentDate->isBefore($actualDeadline)) {
-            $calendar->upsertDay($currentDate, [
-                'applicableTerm' => TermType::DECISION_PERIOD->value,
-                'decisionPeriodType' => $type,
-                'isBudgetDay' => false,
-                'isATW' => true,
-            ]);
-            $currentDate = $currentDate->addDay();
-        }
-
-        $calendar->upsertDay($actualDeadline, [
-            'applicableTerm' => TermType::DECISION_PERIOD->value,
-            'decisionPeriodType' => $type,
-            'isBudgetDay' => false,
-            'isATW' => false,
-            'isLastDayOfBudget' => true,
-            'isDeadline' => true,
-        ]);
     }
 
     private function isDecisionPeriodDay(EventCalendarDay $day): bool

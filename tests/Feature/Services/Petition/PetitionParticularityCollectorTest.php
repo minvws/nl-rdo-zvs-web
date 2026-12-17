@@ -86,7 +86,28 @@ class PetitionParticularityCollectorTest extends FeatureTestCase
 
         $labels = $collector->collectParticularities($petition);
 
-        $this->assertEquals(['Aanhouding'], $labels);
+        $this->assertEquals([PetitionParticularityCollector::LABEL_SPECIFIED_ADJOURNMENT], $labels);
+    }
+
+    public function testLabelsWithActualUnspecifiedAdjournment(): void
+    {
+        $department = Department::factory()->create();
+
+        $petition = Petition::factory()->recycle($department)->create();
+
+        $petition->petitionTerms()->create([
+            'id' => $this->faker->uuid(),
+            'type' => TermType::UNSPECIFIED_ADJOURNMENT_UNTIL_EVENT,
+            'start_date' => CalendarDate::today(),
+            'duration_in_days' => $this->faker->numberBetween(1, 100),
+            'penalty_amount_in_euros' => $this->faker->numberBetween(1, 100),
+        ]);
+
+        $collector = $this->app->make(PetitionParticularityCollector::class);
+
+        $labels = $collector->collectParticularities($petition);
+
+        $this->assertEquals([PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT], $labels);
     }
 
     public function testLabelsWithFutureDraftTerm(): void
@@ -110,7 +131,7 @@ class PetitionParticularityCollectorTest extends FeatureTestCase
 
         $labels = $collector->collectParticularities($petition);
 
-        $this->assertEquals(['Aanhouding'], $labels);
+        $this->assertEquals([PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT], $labels);
     }
 
     public function testLabelsWithNoticeOfDefault(): void
@@ -236,7 +257,7 @@ class PetitionParticularityCollectorTest extends FeatureTestCase
             'suspension_type' => SuspensionType::SPECIFIED_ADJOURNMENT,
         ]);
 
-        $this->assertEquals(['Aanhouding'], $this->collectFor($petition));
+        $this->assertEquals([PetitionParticularityCollector::LABEL_SPECIFIED_ADJOURNMENT], $this->collectFor($petition));
     }
 
     #[Test]
@@ -246,7 +267,7 @@ class PetitionParticularityCollectorTest extends FeatureTestCase
             'date' => CalendarDate::today()->subDays(3),
         ]);
 
-        $this->assertEquals(['Aanhouding'], $this->collectFor($petition));
+        $this->assertEquals([PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT], $this->collectFor($petition));
     }
 
     #[Test]
@@ -361,9 +382,9 @@ class PetitionParticularityCollectorTest extends FeatureTestCase
                 PetitionEventType::LETTER_OF_SUSPENSION_SENT,
                 ['duration' => 10, 'suspension_type' => SuspensionType::SPECIFIED_ADJOURNMENT],
                 3,
-                ['Aanhouding'],
+                [PetitionParticularityCollector::LABEL_SPECIFIED_ADJOURNMENT],
             ],
-            'unspecified adjournment' => [PetitionEventType::UNSPECIFIED_ADJOURNMENT, [], 3, ['Aanhouding']],
+            'unspecified adjournment' => [PetitionEventType::UNSPECIFIED_ADJOURNMENT, [], 3, [PetitionParticularityCollector::LABEL_UNSPECIFIED_ADJOURNMENT]],
             'appeal not timely' => [PetitionEventType::APPEAL_DECISION_NOT_TIMELY, ['duration' => 14], 2, ['Uitspraak BNT']],
             'adjournment letter' => [PetitionEventType::ADJOURNMENT, ['duration' => 42], 30, ['Verdaging']],
             'receipt appeal not timely' => [PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY, [], 0, ['Ontvangst BNT']],

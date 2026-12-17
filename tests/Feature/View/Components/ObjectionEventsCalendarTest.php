@@ -88,6 +88,39 @@ class ObjectionEventsCalendarTest extends FeatureTestCase
         $this->assertStringContainsString('<span>' . RevisedDecisionReason::EX_OFFICIO->label() . '</span>', $html);
     }
 
+    public function testReceiptOfAppealNotTimelyShowsTheCourtRulingReferenceAsParticularity(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-05-20'));
+
+        $html = $this->renderCalendar(
+            Department::factory()->create(['slug' => 'team-a']),
+            new PetitionEventData(
+                type: PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+                date: CalendarDate::create('2026-04-15'),
+                createdAt: CarbonImmutable::now(),
+                courtRulingReference: 'ECLI:NL:RBDHA:2026:1234',
+            ),
+        );
+
+        $this->assertStringContainsString('<span>Kenmerk: ECLI:NL:RBDHA:2026:1234</span>', $html);
+    }
+
+    public function testReceiptOfAppealNotTimelyWithoutCourtRulingReferenceShowsNoReference(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-05-20'));
+
+        $html = $this->renderCalendar(
+            Department::factory()->create(['slug' => 'team-a']),
+            new PetitionEventData(
+                type: PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+                date: CalendarDate::create('2026-04-15'),
+                createdAt: CarbonImmutable::now(),
+            ),
+        );
+
+        $this->assertStringNotContainsString('Kenmerk:', $html);
+    }
+
     public function testContinuingDepartmentShowsTheWaitingDaysAfterTheDecisionTerm(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-05-20'));

@@ -46,16 +46,15 @@ Edit Contact By Clearing Last Name
     [Tags]    tc_reg_contact_04
     Open First Contact For Editing
     ${last_name}    Get Text    id=last_name
+    Should Not Be Empty    ${last_name}    msg=Testdata: eerste contact heeft geen achternaam
     Clear Text    id=last_name
     Get Text    id=last_name    ==    ${EMPTY}
     Fill Text    id=organisation_name    Robocop Corp    # make sure to not have empty last name and organisation
     Click    button >> text=Contact bewerken
     Check For Notification    Opgeslagen
     Go To    ${BASE_URL}/team-a/contacts
-    Get Element Count    tr.table-row-clickable    greater than    0
-    Sleep    0.5s
-    Get Element Count    text=${last_name}    equals    0
-    Get Element Count    text=Robocop Corp    equals    1
+    Get Element Count    tr.table-row-clickable:has-text("Robocop Corp")    equals    1
+    Get Text    tr.table-row-clickable:has-text("Robocop Corp")    not contains    ${last_name}
 
 Cancel Contact Creation
     [Documentation]    Contact aanmaken annuleren.

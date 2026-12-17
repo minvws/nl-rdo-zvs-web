@@ -73,10 +73,8 @@ class TimelineItemTest extends FeatureTestCase
             ])
             ->refresh();
 
-        $view = $this->component(TimelineItem::class, ['timelineItem' => $timelineItem]);
-        $html = (string) $view->render();
-
-        $this->assertStringContainsString(__('timeline.assignment.secondary_assigned_to', ['assignee' => $secondaryUser->name]), $html);
+        $this->component(TimelineItem::class, ['timelineItem' => $timelineItem])
+            ->assertSee(__('timeline.assignment.secondary_assigned_to', ['assignee' => $secondaryUser->name]));
     }
 
     public function testRenderContactAttached(): void

@@ -130,10 +130,12 @@ class CommitteeHearingScheduledValidatorTest extends TestCase
             ),
         ]));
 
+        // The decision period ends on Friday 2025-03-14; the agreed date is Monday 03-17.
         $result = PetitionEventRules::validate(PetitionEventType::MEETING_SCHEDULED, new PetitionEventData(
             type: PetitionEventType::MEETING_SCHEDULED,
             date: CalendarDate::create('2025-01-15'),
             createdAt: CarbonImmutable::now(),
+            duration: 61,
         ), $state);
 
         $this->assertTrue($result->isValid());

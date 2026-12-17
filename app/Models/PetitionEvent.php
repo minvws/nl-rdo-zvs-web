@@ -30,6 +30,7 @@ use function ksort;
  * @property CalendarDate $date
  * @property ?int $duration
  * @property ?int $withdrawal_duration
+ * @property ?string $court_ruling_reference
  * @property ?SuspensionType $suspension_type
  * @property ?ResultType $result_type
  * @property ?HearingForm $hearing_form

@@ -27,4 +27,5 @@
         <span class="petition-details__title">{{ $petition->name }}</span>
     </h1>
     <span class="petition-details__number">{{ $petition->number }}</span>
+    {{ $slot }}
 </div>

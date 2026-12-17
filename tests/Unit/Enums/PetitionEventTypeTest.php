@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Lang;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
+use function collect;
 use function count;
 
 class PetitionEventTypeTest extends TestCase
@@ -337,5 +338,34 @@ class PetitionEventTypeTest extends TestCase
                 $type->hasWithdrawalDuration(),
             );
         }
+    }
+
+    #[Test]
+    public function testOnlyTheReceiptOfAppealNotTimelyCarriesACourtRulingReference(): void
+    {
+        foreach (PetitionEventType::cases() as $type) {
+            $this->assertSame(
+                $type === PetitionEventType::RECEIPT_APPEAL_NOT_TIMELY,
+                $type->hasCourtRulingReference(),
+            );
+        }
+    }
+
+    /**
+     * A petition can only be handled after it has been received, so the events a final result depends on
+     * are the receipt events of all variants.
+     */
+    #[Test]
+    public function testTheReceiptEventsAreTheEventsAFinalResultDependsOn(): void
+    {
+        $dependencies = collect(PetitionVariant::cases())
+            ->flatMap(static fn(PetitionVariant $variant): array => PetitionEventType::FINAL_RESULT->getDependencies($variant))
+            ->map(static fn(PetitionEventType $type): string => $type->value);
+
+        $receipts = collect(PetitionEventType::cases())
+            ->filter(static fn(PetitionEventType $type): bool => $type->isReceipt())
+            ->map(static fn(PetitionEventType $type): string => $type->value);
+
+        $this->assertEqualsCanonicalizing($dependencies->unique()->values()->all(), $receipts->values()->all());
     }
 }

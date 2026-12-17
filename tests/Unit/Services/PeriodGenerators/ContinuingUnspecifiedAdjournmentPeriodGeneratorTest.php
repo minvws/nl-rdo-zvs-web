@@ -10,7 +10,6 @@ use App\Enums\PetitionEventType;
 use App\Enums\SuspensionType;
 use App\Enums\TermType;
 use App\Enums\UnspecifiedAdjournmentMode;
-use App\Facades\LegalTermDeadlineCalculator;
 use App\Services\DerivedState;
 use App\ValueObjects\CalendarDate;
 use App\ValueObjects\EventCalendarDay;
@@ -66,31 +65,32 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
                 'appliedTerm' => 42,
                 'originalDeadlines' => ['2025-04-14'],
             ],
-            'a new term ending on a Saturday moves to Monday' => [
+            // The parties agreed on the day count, so the ATW does not move the last day
+            'a new term ending on a Saturday stays on it' => [
                 'end' => '2025-04-01',
                 'reason' => AdjournmentEndReason::Event,
                 'term' => 40,
                 'withdrawalTerm' => 28,
                 'holidays' => [],
-                'newTermDays' => self::dateRange('2025-04-01', '2025-05-12'),
+                'newTermDays' => self::dateRange('2025-04-01', '2025-05-10'),
                 'newTermBudgetDays' => self::dateRange('2025-04-01', '2025-05-10'),
-                'atwDays' => ['2025-05-10', '2025-05-11'],
-                'deadline' => '2025-05-12',
-                'lastDaysOfBudget' => ['2025-05-12'],
+                'atwDays' => [],
+                'deadline' => '2025-05-10',
+                'lastDaysOfBudget' => ['2025-05-10'],
                 'appliedTerm' => 40,
                 'originalDeadlines' => ['2025-04-14'],
             ],
-            'a new term ending on a public holiday moves to the next day' => [
+            'a new term ending on a public holiday stays on it' => [
                 'end' => '2025-04-01',
                 'reason' => AdjournmentEndReason::Event,
                 'term' => 42,
                 'withdrawalTerm' => 28,
                 'holidays' => ['2025-05-12'],
-                'newTermDays' => self::dateRange('2025-04-01', '2025-05-13'),
+                'newTermDays' => self::dateRange('2025-04-01', '2025-05-12'),
                 'newTermBudgetDays' => self::dateRange('2025-04-01', '2025-05-12'),
-                'atwDays' => ['2025-05-12'],
-                'deadline' => '2025-05-13',
-                'lastDaysOfBudget' => ['2025-05-13'],
+                'atwDays' => [],
+                'deadline' => '2025-05-12',
+                'lastDaysOfBudget' => ['2025-05-12'],
                 'appliedTerm' => 42,
                 'originalDeadlines' => ['2025-04-14'],
             ],
@@ -310,9 +310,7 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
 
         // Ten days starting on the end day means the last day is 2025-06-11
         $this->assertTrue(
-            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(
-                LegalTermDeadlineCalculator::calculate(CalendarDate::create('2025-06-11')),
-            ),
+            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(CalendarDate::create('2025-06-11')),
         );
     }
 
@@ -332,11 +330,9 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
                 ->isUnspecifiedAdjournmentWithdrawal,
         );
 
-        // Twenty days starting on the end day means the last day is 2025-06-21
+        // Twenty days starting on the end day means the last day is Saturday 2025-06-21
         $this->assertTrue(
-            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(
-                LegalTermDeadlineCalculator::calculate(CalendarDate::create('2025-06-21')),
-            ),
+            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(CalendarDate::create('2025-06-21')),
         );
     }
 
@@ -368,9 +364,7 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
 
         // Sixty days starting on the end day means the last day is 2025-04-10
         $this->assertTrue(
-            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(
-                LegalTermDeadlineCalculator::calculate(CalendarDate::create('2025-04-10')),
-            ),
+            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(CalendarDate::create('2025-04-10')),
         );
     }
 
@@ -404,9 +398,7 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
         ]));
 
         $this->assertTrue(
-            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(
-                LegalTermDeadlineCalculator::calculate($endDate),
-            ),
+            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals($endDate),
         );
     }
 
@@ -534,16 +526,14 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
 
         // The second cycle wins: 30 days from 2025-03-10 ends on 2025-04-08
         $this->assertTrue(
-            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(
-                LegalTermDeadlineCalculator::calculate(CalendarDate::create('2025-04-08')),
-            ),
+            $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD)->equals(CalendarDate::create('2025-04-08')),
         );
     }
 
     #[Test]
-    public function testDeadlineLandingOnAWeekendMovesToTheNextWorkingDay(): void
+    public function testDeadlineLandingOnAWeekendIsNotMovedByTheAtw(): void
     {
-        // 2025-06-07 is a Saturday, so the deadline shifts to Monday 2025-06-09
+        // 2025-06-07 is a Saturday; the parties agreed on the day count, so it stays the last day
         $derivedState = $this->build(collect([
             $this->primaryDecision('2025-01-01', 10),
             $this->receiptOfObjection('2025-01-10', 20),
@@ -553,12 +543,9 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
 
         $deadline = $derivedState->deadlineDateForTerm(TermType::DECISION_PERIOD);
 
-        $this->assertTrue($deadline->equals(CalendarDate::create('2025-06-09')));
-        $this->assertTrue($derivedState->getCalendar()->findDay(CalendarDate::create('2025-06-07'))->isATW);
-        $this->assertSame(
-            DecisionPeriodType::EVENT,
-            $derivedState->getCalendar()->findDay(CalendarDate::create('2025-06-07'))->decisionPeriodType,
-        );
+        $this->assertTrue($deadline->equals(CalendarDate::create('2025-06-07')));
+        $this->assertFalse($derivedState->getCalendar()->findDay(CalendarDate::create('2025-06-07'))->isATW);
+        $this->assertNull($derivedState->getCalendar()->findDay(CalendarDate::create('2025-06-08')));
         $this->assertSame(DecisionPeriodType::EVENT, $derivedState->getCalendar()->findDay($deadline)->decisionPeriodType);
     }
 
@@ -657,11 +644,11 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
     }
 
     #[Test]
-    public function testExtendingAfterAVerdagingLabelsTheResumedStatutoryLastDay(): void
+    public function testExtendingAfterAVerdagingLeavesTheLastDayOfTheVerdagingUnlabelled(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-05-10'));
 
-        // The verdaging takes 04-10 to 04-14, the statutory term continues up to Tuesday 05-05 and
+        // The statutory term ends on Thursday 04-30, the verdaging takes 05-01 to Tuesday 05-05 and
         // the new term runs from 05-01 to Thursday 05-14
         $calendar = $this->build(collect([
             $this->receiptOfObjection('2026-04-01', 29),
@@ -671,8 +658,31 @@ class ContinuingUnspecifiedAdjournmentPeriodGeneratorTest extends TestCase
         ]))->getCalendar();
 
         $this->assertTrue($calendar->findDay(CalendarDate::create('2026-05-14'))->isDeadline);
+        $this->assertFalse($calendar->findDay(CalendarDate::create('2026-05-05'))->isOriginalDeadline);
+        $this->assertFalse($calendar->findDay(CalendarDate::create('2026-04-30'))->isOriginalDeadline);
+    }
+
+    #[Test]
+    public function testExtendingAfterACommissiezittingLabelsItsLastDayAsTheStatutoryOne(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-05-10'));
+
+        // The commissiezitting makes the statutory term run to Tuesday 05-05; the new term runs from
+        // 05-01 to Thursday 05-14
+        $calendar = $this->build(collect([
+            $this->receiptOfObjection('2026-04-01', 29),
+            new PetitionEventData(
+                type: PetitionEventType::COMMITTEE_HEARING_DETERMINED,
+                date: CalendarDate::create('2026-04-10'),
+                createdAt: CarbonImmutable::now(),
+                duration: 5,
+            ),
+            $this->adjournment('2026-04-15', 14, 28),
+            $this->adjournmentEnd('2026-05-01', AdjournmentEndReason::Event),
+        ]))->getCalendar();
+
+        $this->assertTrue($calendar->findDay(CalendarDate::create('2026-05-14'))->isDeadline);
         $this->assertTrue($calendar->findDay(CalendarDate::create('2026-05-05'))->isOriginalDeadline);
-        $this->assertFalse($calendar->findDay(CalendarDate::create('2026-04-14'))->isOriginalDeadline);
     }
 
     #[Test]

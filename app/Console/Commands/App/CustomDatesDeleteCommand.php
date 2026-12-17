@@ -76,8 +76,8 @@ class CustomDatesDeleteCommand extends Command
             );
 
             return self::SUCCESS;
-        } catch (Throwable $e) {
-            $this->error('Error during deletion: ' . $e->getMessage());
+        } catch (Throwable $throwable) {
+            $this->error('Error during deletion: ' . $throwable->getMessage());
 
             return self::FAILURE;
         }

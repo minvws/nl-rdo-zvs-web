@@ -73,7 +73,7 @@ class Contact extends EloquentModel implements DepartmentAwareInterface
      * @return array<string, string>
      */
     #[Override]
-    public function casts(): array
+    protected function casts(): array
     {
         return [
             'type' => ContactType::class,

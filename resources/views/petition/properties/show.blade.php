@@ -56,7 +56,9 @@
             </div>
             <div class="description-list--item">
                 <dt>{{ __(sprintf('petition.date_of_entry.%s', $petition->petitionType->type->value)) }}</dt>
-                <dd>{{ DisplayDate::date($petition->date_of_entry) }}</dd>
+                <dd>
+                    {{ DisplayDate::date($petition->petitionEvents->receipt()?->date ?? $petition->date_of_entry) }}
+                </dd>
             </div>
 
             @if ($petitionTypeConfiguration['date_appealed_decision'] !== OptionalFormFieldSetting::EXCLUDED)
